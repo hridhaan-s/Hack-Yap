@@ -3,7 +3,7 @@
 Thanks for hosting! It's one Docker command, and it runs on a home server or a VPS.
 
 ## What you need
-- Linux with **Docker + Docker Compose** (`docker compose version` should work)
+- Linux (x86_64 **or ARM**, e.g. Raspberry Pi / Oracle Ampere) with **Docker + Docker Compose** (`docker compose version` should work)
 - ~2 CPU cores, 2 GB RAM. Disk: ~4 MB per cached song (the default cap is 20 GB, set by `CACHE_GB`)
 - Upload speed: ~0.15 Mbps per person listening to music
 
@@ -13,7 +13,7 @@ Thanks for hosting! It's one Docker command, and it runs on a home server or a V
 ```bash
 git clone https://github.com/hridhaan-s/frequency.git
 cd frequency
-cp .env.example .env      # optional settings, fine to leave as is
+cp .env.example .env      # optional: no env is required, defaults work
 ```
 
 ## 2a. Start it with no domain (free HTTPS link)
