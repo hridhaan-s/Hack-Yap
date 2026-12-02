@@ -1,0 +1,4 @@
+{$FREQ_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy frequency:4100
+}

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frequency</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    body { background: #000; min-height: 100vh; }
+    .nav { height: 56px; display: flex; align-items: center; justify-content: space-between; width: min(920px, 100% - 32px); margin: 0 auto; }
+    .wordmark { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; color: var(--label); text-decoration: none !important; letter-spacing: -0.02em; }
+    .wordmark img { width: 22px; height: 22px; }
+    .nav .btn { height: 32px; font-size: 13px; background: #fff; color: #000; }
+    main { width: min(920px, 100% - 32px); margin: 8px auto 80px; }
+    .banner { height: 180px; border-radius: 22px; position: relative; overflow: hidden; border: 0.5px solid var(--separator); }
+    .banner::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
+    .banner .waves { position: absolute; inset: 0; opacity: 0.35; }
+    .head { display: flex; align-items: flex-end; gap: 22px; padding: 0 24px; margin-top: -58px; position: relative; }
+    .pfp { width: 124px; height: 124px; border-radius: 50%; border: 5px solid #000; flex: none; background: var(--c) center / cover; display: grid; place-items: center; font-size: 50px; font-weight: 750; color: #fff; position: relative; }
+    .pfp .on { position: absolute; right: 8px; bottom: 8px; width: 20px; height: 20px; border-radius: 50%; background: var(--green); border: 4px solid #000; }
+    .who { padding-bottom: 8px; min-width: 0; flex: 1; }
+    .who h1 { margin: 0; font-size: 34px; letter-spacing: -0.04em; line-height: 1.05; }
+    .who .h { font-family: var(--mono); color: var(--label-3); font-size: 14px; margin-top: 4px; }
+    .acts { display: flex; gap: 8px; padding-bottom: 12px; }
+    .acts .btn { height: 34px; font-size: 13px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; margin: 18px 24px 0; padding: 6px 12px; border-radius: 99px; background: var(--fill); font-size: 13px; color: var(--label-2); }
+    .bio { margin: 14px 24px 0; font-size: 17px; line-height: 1.5; color: var(--label); max-width: 640px; white-space: pre-wrap; }
+    .meta { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 14px 24px 0; font-size: 13.5px; color: var(--label-2); }
+    .meta span, .meta a { display: inline-flex; align-items: center; gap: 6px; color: var(--label-2); }
+    .meta a:hover { color: var(--label); text-decoration: none; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 30px; }
+    .card { border-radius: 18px; background: #0d0d0f; border: 0.5px solid var(--separator); padding: 18px; }
+    .card h3 { margin: 0 0 12px; font-size: 12px; font-weight: 600; color: var(--label-3); text-transform: uppercase; letter-spacing: 0.06em; display: flex; align-items: center; gap: 8px; }
+    .np { grid-column: 1 / -1; display: flex; align-items: center; gap: 16px; background: linear-gradient(120deg, rgba(48,209,88,0.12), #0d0d0f 55%); }
+    .np .art { width: 64px; height: 64px; border-radius: 10px; background: var(--fill) center / cover; flex: none; }
+    .np b { display: block; font-size: 16px; } .np small { color: var(--label-2); font-size: 13px; }
+    .np .btn { margin-left: auto; }
+    .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 11px; }
+    .eq i { width: 2.5px; background: var(--green); border-radius: 1px; animation: eq 0.9s ease-in-out infinite; }
+    .eq i:nth-child(2) { animation-delay: -0.3s; } .eq i:nth-child(3) { animation-delay: -0.6s; }
+    @keyframes eq { 0%, 100% { height: 25%; } 50% { height: 100%; } }
+    .stats { display: flex; gap: 22px; }
+    .stats div b { display: block; font-size: 24px; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+    .stats div span { font-size: 12px; color: var(--label-3); }
+    .repos { grid-column: 1 / -1; }
+    .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+    .repo { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; border: 0.5px solid var(--separator); background: #000; color: var(--label); text-decoration: none !important; transition: border-color 0.2s, transform 0.2s; }
+    .repo:hover { border-color: var(--label-3); transform: translateY(-2px); }
+    .repo b { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--blue); }
+    .repo p { margin: 0; font-size: 13px; color: var(--label-2); line-height: 1.4; flex: 1; }
+    .repo .rm { display: flex; gap: 14px; font-size: 12px; color: var(--label-3); align-items: center; }
+    .lang { display: inline-flex; align-items: center; gap: 5px; } .lang i { width: 9px; height: 9px; border-radius: 50%; }
+    .repo .rm span, .acts .btn, .status { display: inline-flex; align-items: center; gap: 4px; }
+    .empty-state { text-align: center; padding: 120px 20px; }
+    .empty-state h1 { font-size: 64px; margin: 0; letter-spacing: -0.05em; }
+    .empty-state p { color: var(--label-2); }
+    .skel { height: 400px; border-radius: 22px; background: linear-gradient(90deg, #0d0d0f, #161618, #0d0d0f); background-size: 200% 100%; animation: sh 1.2s infinite; }
+    @keyframes sh { to { background-position: -200% 0; } }
+    @media (max-width: 680px) {
+      .head { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 16px; }
+      .acts { padding: 0; }
+      .grid { grid-template-columns: 1fr; }
+      .status, .bio, .meta { margin-left: 16px; margin-right: 16px; }
+      .np { flex-wrap: wrap; } .np .btn { margin-left: 0; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav"><a class="wordmark" href="/"><img src="/favicon.svg" alt="">Frequency</a><a class="btn" id="navCta" href="/signup">Get Frequency</a></nav>
+  <main id="m"><div class="skel"></div></main>
+<script>
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const LANG = { JavaScript: '#f1e05a', TypeScript: '#3178c6', Python: '#3572A5', Go: '#00ADD8', Rust: '#dea584', Java: '#b07219', 'C++': '#f34b7d', C: '#555555', 'C#': '#178600', Kotlin: '#A97BFF', Swift: '#F05138', HTML: '#e34c26', CSS: '#563d7c', Shell: '#89e051', Ruby: '#701516', Dart: '#00B4AB', Lua: '#000080', Nix: '#7e7eff', Svelte: '#ff3e00', Vue: '#41b883', Jupyter: '#DA5B0B' };
+const ago = (d) => { const s = (Date.now() - new Date(d)) / 1000; for (const [n, u] of [[31536000, 'y'], [2592000, 'mo'], [86400, 'd'], [3600, 'h'], [60, 'm']]) if (s >= n) return `${Math.floor(s / n)}${u} ago`; return 'just now'; };
+const BANNERS = {
+  '': (c) => `radial-gradient(120% 140% at 0% 0%, ${c}, transparent 55%), radial-gradient(120% 140% at 100% 100%, #bf5af2, transparent 55%), #050505`,
+  aurora: () => 'linear-gradient(120deg, #0f2027, #2c5364 40%, #30d158 80%, #64d2ff)',
+  sunset: () => 'linear-gradient(120deg, #ff375f, #ff9f0a 55%, #ffd60a)',
+  midnight: () => 'linear-gradient(120deg, #000428, #004e92)',
+  terminal: () => 'linear-gradient(180deg, #001a00, #003300), #000',
+  vapor: () => 'linear-gradient(120deg, #ff71ce, #01cdfe 50%, #b967ff)',
+};
+const icon = (p, s = 15) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const I = {
+  pin: '<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+  cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  gh: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
+  star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+  fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>',
+  copy: '<rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/>',
+};
+(async () => {
+  const handle = location.pathname.replace(/^\/@?/, '').replace(/\/$/, '').toLowerCase();
+  const r = await fetch(`/api/u/${encodeURIComponent(handle)}`);
+  const m = document.getElementById('m');
+  if (!r.ok) { m.innerHTML = `<div class="empty-state"><h1>404</h1><p>no one’s claimed <b>/${esc(handle)}</b> yet. <a href="/signup">it could be you</a>.</p></div>`; return; }
+  const u = await r.json();
+  const signedIn = await fetch('/api/me').then((x) => x.ok).catch(() => false);
+  if (signedIn) { const c = document.getElementById('navCta'); c.textContent = 'Open Frequency'; c.href = '/app'; }
+  document.title = `${u.name} (@${u.handle}) · Frequency`;
+  const bannerBg = (BANNERS[u.banner] || BANNERS[''])(u.color);
+  const site = u.website ? u.website.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
+  m.innerHTML = `
+    <div class="banner" style="background:${bannerBg}">
+      <svg class="waves" viewBox="0 0 900 180" preserveAspectRatio="none"><g fill="none" stroke="#fff" stroke-width="1.2">${Array.from({ length: 9 }, (_, i) => `<path d="M0 ${30 + i * 16} C 150 ${10 + i * 16}, 300 ${50 + i * 16}, 450 ${30 + i * 16} S 750 ${10 + i * 16}, 900 ${30 + i * 16}" opacity="${0.2 + i * 0.07}"/>`).join('')}</g></svg>
+    </div>
+    <div class="head">
+      <div class="pfp" style="--c:${esc(u.color)};${u.avatar ? `background-image:url('${esc(u.avatar)}')` : ''}">${u.avatar ? '' : esc((u.name || '?')[0].toUpperCase())}${u.online ? '<span class="on" title="Online"></span>' : ''}</div>
+      <div class="who"><h1>${esc(u.name)}</h1><div class="h">frequency/${esc(u.handle)}</div></div>
+      <div class="acts">
+        <button class="btn btn-secondary" id="share">${icon(I.copy, 14)} Copy link</button>
+        ${u.me ? `<a class="btn btn-primary" href="/app?edit=profile">Edit profile</a>` : ''}
+      </div>
+    </div>
+    ${u.status ? `<div class="status">${esc(u.status)}</div>` : ''}
+    ${u.bio ? `<p class="bio">${esc(u.bio)}</p>` : u.me ? `<p class="bio" style="color:var(--label-3)">Add a bio so people know what you’re building.</p>` : ''}
+    <div class="meta">
+      ${u.location ? `<span>${icon(I.pin)} ${esc(u.location)}</span>` : ''}
+      ${site ? `<a href="${esc(u.website)}" target="_blank" rel="noopener nofollow">${icon(I.link)} ${esc(site)}</a>` : ''}
+      ${u.github ? `<a href="https://github.com/${esc(u.github)}" target="_blank" rel="noopener">${icon(I.gh)} ${esc(u.github)}</a>` : ''}
+      <span>${icon(I.cal)} joined ${new Date(u.joined).toLocaleDateString([], { month: 'long', year: 'numeric' })}</span>
+    </div>
+    <div class="grid">
+      ${u.nowPlaying ? `<div class="card np"><div class="art" style="background-image:url('${esc(u.nowPlaying.art)}')"></div>
+        <div><h3 style="margin-bottom:6px"><span class="eq"><i></i><i></i><i></i></span> On air now</h3><b>${esc(u.nowPlaying.title)}</b><small>${esc(u.nowPlaying.artist)} · ${u.nowPlaying.listeners} tuned in</small></div>
+        ${u.nowPlaying.canTune ? `<a class="btn btn-primary" href="/app?tune=${encodeURIComponent(u.nowPlaying.key)}">Tune in</a>` : signedIn ? '' : `<a class="btn btn-secondary" href="/signup">Join to tune in</a>`}</div>` : ''}
+      ${u.gh ? `<div class="card"><h3>${icon(I.gh, 13)} GitHub</h3><div class="stats">
+          <div><b>${u.gh.public_repos}</b><span>repos</span></div><div><b>${u.gh.followers}</b><span>followers</span></div>
+          <div><b>${(u.repos || []).reduce((a, r) => a + r.stars, 0)}</b><span>stars (top)</span></div></div></div>
+        <div class="card"><h3>Shipping lately</h3>${(u.repos || []).slice().sort((a, b) => new Date(b.updated) - new Date(a.updated)).slice(0, 3).map((r) => `<div style="display:flex;justify-content:space-between;font-size:13.5px;padding:4px 0"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="font-family:var(--mono)">${esc(r.name)}</a><span style="color:var(--label-3)">${ago(r.updated)}</span></div>`).join('') || '<span style="color:var(--label-3)">Nothing public yet.</span>'}</div>` : ''}
+      ${(u.repos || []).length ? `<div class="card repos"><h3>Repos</h3><div class="rgrid">${u.repos.map((r) => `
+        <a class="repo" href="${esc(r.url)}" target="_blank" rel="noopener"><b>${esc(r.name)}</b><p>${esc(r.description || 'No description')}</p>
+          <div class="rm">${r.language ? `<span class="lang"><i style="background:${LANG[r.language] || '#8e8e93'}"></i>${esc(r.language)}</span>` : ''}<span>${icon(I.star, 13)} ${r.stars}</span><span>${icon(I.fork, 13)} ${r.forks}</span></div></a>`).join('')}</div></div>` : ''}
+      ${!u.gh && u.me ? `<div class="card" style="grid-column:1/-1"><h3>${icon(I.gh, 13)} GitHub</h3><p style="margin:0;color:var(--label-2)">Link your GitHub to show your repos here and share them in channels. <a href="/app?edit=profile">Link it</a></p></div>` : ''}
+    </div>`;
+  document.getElementById('share').onclick = (e) => { navigator.clipboard.writeText(location.href); e.currentTarget.innerHTML = 'Copied!'; };
+})();
+</script>
+</body>
+</html>

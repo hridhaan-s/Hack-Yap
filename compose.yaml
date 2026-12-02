@@ -1,0 +1,52 @@
+# Frequency. Two ways to run it:
+#
+#   No domain yet (free HTTPS link from Cloudflare):
+#     docker compose --profile tunnel up -d --build
+#     docker compose logs tunnel | grep trycloudflare      # ← your public https:// link
+#
+#   Your own domain (automatic HTTPS via Caddy; set FREQ_DOMAIN in .env first):
+#     docker compose --profile domain up -d --build
+
+services:
+  frequency:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PORT=4100
+      - DATA_DIR=/data
+      - MUSIC_COUNTRY=${MUSIC_COUNTRY:-IN}
+      - CACHE_GB=${CACHE_GB:-20}
+      - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
+      - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
+      - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+    volumes:
+      - ./data:/data
+    ports:
+      - "127.0.0.1:4100:4100"
+
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://frequency:4100
+    depends_on: [frequency]
+    profiles: ["tunnel"]
+
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      - FREQ_DOMAIN=${FREQ_DOMAIN:-localhost}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on: [frequency]
+    profiles: ["domain"]
+
+volumes:
+  caddy_data:
+  caddy_config:

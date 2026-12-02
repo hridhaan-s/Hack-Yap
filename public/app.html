@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frequency</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/app.css">
+  <link rel="stylesheet" href="/css/frequency.css">
+  <script>try { const t = localStorage.getItem('freq.theme'); if (t) document.documentElement.dataset.theme = t; } catch {}</script>
+</head>
+<body>
+  <div class="boot" id="boot"><img src="/favicon.svg" alt=""></div>
+  <div class="app" id="app"></div>
+  <div class="stage" id="stage"><button class="cbtn close" id="stageClose" aria-label="Close">✕</button><button class="cbtn" id="stagePip" aria-label="Picture in picture" style="position:absolute;top:18px;right:70px" title="Pop out">⧉</button><video id="stageVideo" autoplay playsinline muted></video></div>
+  <div class="scrim" id="scrim"></div>
+  <div class="toasts" id="toasts"></div>
+  <div class="conn" id="conn">Reconnecting…</div>
+  <div id="audio" hidden></div>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="/js/frequency.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
