@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Privacy · Hack Yap</title>
+  <meta name="description" content="What Hack Yap stores, what it never does, and how to delete your data.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #000; color: #f5f5f7; font-family: Inter, system-ui, sans-serif; line-height: 1.65; }
+    .top { display: flex; align-items: center; gap: 10px; padding: 16px clamp(16px, 4vw, 32px); position: sticky; top: 0; background: rgba(0,0,0,.8); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border-bottom: 1px solid #141417; z-index: 2; }
+    .top .logo { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 700; }
+    .top .logo img { width: 28px; height: 28px; }
+    .top .sp { flex: 1; }
+    .top a.link { color: #a1a1a6; text-decoration: none; font-size: 14px; padding: 8px 10px; }
+    .top a.cta { background: #fff; color: #000; text-decoration: none; font-weight: 600; font-size: 14px; padding: 9px 16px; border-radius: 999px; }
+    main { max-width: 760px; margin: 0 auto; padding: 56px 20px 96px; }
+    .kick { font-family: "JetBrains Mono", ui-monospace, monospace; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #30d158; }
+    h1 { font-size: clamp(36px, 7vw, 56px); letter-spacing: -0.03em; line-height: 1.05; margin: 10px 0 14px; }
+    .lede { color: #a1a1a6; font-size: 18px; margin: 0 0 36px; }
+    .promises { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0 0 48px; }
+    .promise { padding: 16px; border-radius: 18px; background: #0d0d0f; border: 1px solid #1f1f23; }
+    .promise b { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+    .promise b svg { width: 18px; height: 18px; color: #30d158; flex: none; }
+    .promise p { margin: 6px 0 0; color: #a1a1a6; font-size: 13.5px; line-height: 1.5; }
+    h2 { font-size: 24px; letter-spacing: -0.02em; margin: 48px 0 10px; scroll-margin-top: 80px; }
+    p, li { color: #d1d1d6; font-size: 15.5px; }
+    ul { padding-left: 20px; }
+    li { margin: 6px 0; }
+    strong { color: #fff; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 14.5px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #1f1f23; vertical-align: top; color: #d1d1d6; }
+    th { color: #fff; font-weight: 600; }
+    a { color: #64d2ff; }
+    .note { padding: 14px 16px; border-radius: 14px; background: #0d0d0f; border: 1px solid #1f1f23; color: #a1a1a6; font-size: 14px; }
+    .updated { color: #6e6e73; font-size: 13px; margin-top: 56px; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/"><img src="/favicon.svg" alt="">Hack Yap</a>
+    <span class="sp"></span>
+    <a class="link" href="/huddle">Start a huddle</a>
+    <a class="cta" href="/signup">Sign up</a>
+  </header>
+  <main>
+    <span class="kick">privacy</span>
+    <h1>Your stuff is yours.</h1>
+    <p class="lede">Plain English, no lawyer fog. Here’s exactly what Hack Yap keeps, what it never does, and how to wipe it.</p>
+
+    <div class="promises">
+      <div class="promise"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/></svg>No ads, no selling</b><p>We don’t sell, rent or share your data with advertisers. There are no ads and no tracking pixels.</p></div>
+      <div class="promise"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>Calls never recorded</b><p>Voice, video and screen share are encrypted and never saved. Nothing to leak.</p></div>
+      <div class="promise"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.5 2-2-2-2 2-2.5-2z"/><path d="M9.5 10h.01M14.5 10h.01"/></svg>Huddles self-destruct</b><p>Huddle rooms and everything in them are deleted 3 hours after everyone leaves.</p></div>
+      <div class="promise"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>Delete any time</b><p>Delete messages, conversations, workspaces or your whole account yourself, in the app.</p></div>
+    </div>
+
+    <h2 id="what">What we store</h2>
+    <p>To make chat work across devices, Hack Yap keeps some things on our own server:</p>
+    <table>
+      <tr><th>What</th><th>Why</th><th>How long</th></tr>
+      <tr><td>Account: name, handle, email, profile, picture</td><td>So people know who you are and you can sign in</td><td>Until you delete your account</td></tr>
+      <tr><td>Password</td><td>Sign-in. Stored only as a salted scrypt hash, never in plain text</td><td>Until you delete your account</td></tr>
+      <tr><td>Messages, files, reactions, canvases in workspaces</td><td>Chat history, search and threads</td><td>Until you or a workspace admin delete them, or the workspace is deleted</td></tr>
+      <tr><td>Huddle messages, files and canvases</td><td>The room, while it’s open</td><td>Deleted 3 hours after everyone leaves</td></tr>
+      <tr><td>Guest names (huddles without an account)</td><td>So others see who joined</td><td>Removed when you choose “Leave and forget me”; guest sessions expire after 7 days</td></tr>
+      <tr><td>Music: likes, playlists, what you played</td><td>Your library and recommendations</td><td>Until you delete them or your account</td></tr>
+      <tr><td>Notifications and push subscriptions</td><td>Pings and alerts</td><td>Until you clear them or turn them off</td></tr>
+    </table>
+    <p class="note">Your chats are stored readable on our server so history and search work. That means whoever runs the server could technically access them. We don’t read them, but we’d rather tell you straight than overpromise. They’re not end-to-end encrypted.</p>
+
+    <h2 id="never">What we never do</h2>
+    <ul>
+      <li>Sell, rent or trade your data.</li>
+      <li>Show ads or let ad networks track you.</li>
+      <li>Record calls or screen shares.</li>
+      <li>Save your music searches to your account. Searches are sent to YouTube and SoundCloud from our server, so those services see our server, not you.</li>
+    </ul>
+
+    <h2 id="calls">How calls work</h2>
+    <p>Calls connect your browser directly to the other people in the call, encrypted with standard WebRTC encryption (DTLS-SRTP). When a direct connection isn’t possible (for example on strict school or office Wi-Fi), the encrypted audio and video pass through a relay run by Cloudflare. Either way, nothing is recorded or stored.</p>
+
+    <h2 id="transit">Security</h2>
+    <ul>
+      <li>All connections to Hack Yap use HTTPS through Cloudflare.</li>
+      <li>Passwords are hashed with scrypt and a unique salt.</li>
+      <li>Sign-in cookies are HTTP-only, so page scripts can’t read them.</li>
+      <li>Private channels are only visible to their members, including in search, calls and music.</li>
+    </ul>
+
+    <h2 id="others">Services we use</h2>
+    <ul>
+      <li><strong>Cloudflare:</strong> secure connection to the site and call relays.</li>
+      <li><strong>Resend:</strong> sends verification, password-reset and ping emails.</li>
+      <li><strong>Google and GitHub:</strong> only if you choose to sign in with them or link GitHub.</li>
+      <li><strong>YouTube, YouTube Music, SoundCloud:</strong> music search and playback, fetched by our server.</li>
+      <li><strong>LRCLIB:</strong> song lyrics, looked up by song title and artist only.</li>
+      <li><strong>Your browser’s push service</strong> (Google, Mozilla or Apple): delivers notifications if you turn them on.</li>
+      <li><strong>Google Fonts:</strong> loads the fonts on our pages.</li>
+    </ul>
+
+    <h2 id="delete">Deleting your data</h2>
+    <ul>
+      <li><strong>A message:</strong> hover it, then delete.</li>
+      <li><strong>A conversation:</strong> close it from the sidebar.</li>
+      <li><strong>Notifications:</strong> clear one or all from Activity.</li>
+      <li><strong>A workspace:</strong> owners can delete it from Workspace settings. Everything in it goes too.</li>
+      <li><strong>A huddle:</strong> the host can end it any time, otherwise it deletes itself.</li>
+      <li><strong>Your account:</strong> profile menu, then Delete account. Your profile, sessions, saved items, likes and memberships are removed. Messages you sent in shared channels stay as “Deleted user” so conversations still make sense, and you can delete them yourself first.</li>
+    </ul>
+
+    <h2 id="contact">Questions</h2>
+    <p>Open an issue on <a href="https://github.com/hridhaan-s/frequency/issues" target="_blank" rel="noopener">GitHub</a> and we’ll get back to you. If this page changes in a way that matters, we’ll say so in the app.</p>
+
+    <p class="updated">Last updated December 2026.</p>
+  </main>
+</body>
+</html>

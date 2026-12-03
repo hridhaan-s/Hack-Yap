@@ -365,11 +365,12 @@ function renderRail() {
   rail.innerHTML = `<a class="rail-logo" href="/" title="Hack Yap"><img src="/favicon.svg" alt="Hack Yap"></a>` + S.teams.map((t) => {
     const n = S.teamUnread.get(t.id) || 0;
     return `<button class="team-btn ${t.id === S.team ? 'active' : ''}" data-team="${t.id}" style="--c:${esc(t.color)}" title="${esc(t.name)}">${Spaces.teamBadge(t)}${n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
-  }).join('') + `<button class="rail-add" id="addTeam" title="Create or join a team">${icon('plus')}</button>
+  }).join('') + `<button class="rail-add rail-huddle" id="newHuddle" title="Start a huddle room">${icon('headphones')}</button><button class="rail-add" id="addTeam" title="Create or join a team">${icon('plus')}</button>
     <div class="rail-spacer"></div>
     <button class="me-btn" id="meBtn" title="${esc(S.me.name)}">${avatar(S.me)}<span class="presence ${wsReady ? 'on' : ''}"></span></button>`;
   $$('.team-btn', rail).forEach((b) => b.onclick = () => openTeam(Number(b.dataset.team)));
   $('#addTeam').onclick = S.me.guest ? () => { location.href = '/huddle'; } : sheetTeam;
+  $('#newHuddle').onclick = sheetNewHuddle;
   $('#meBtn').onclick = (e) => meMenu(e.currentTarget);
 }
 
@@ -388,6 +389,21 @@ async function copyHuddleLink(btn) {
   try { await navigator.clipboard.writeText(huddleLink()); } catch {}
   toast('Invite link copied');
   if (btn) { const h = btn.innerHTML; btn.innerHTML = `${icon('check', 14)} Copied`; setTimeout(() => { btn.innerHTML = h; }, 1600); }
+}
+function sheetNewHuddle() {
+  sheet(`<h3>${icon('headphones', 18)} Start a huddle room</h3><p class="sub">A temporary room with a call, screen sharing, music and chat. Anyone with the link can join, even without an account. It’s gone 3 hours after everyone leaves.</p>
+    <form id="f"><div class="field"><label>Name <span style="color:var(--label-3)">(optional)</span></label><input class="input" id="hn" maxlength="40" placeholder="late night build" autocomplete="off"></div>
+    <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary">Start room</button></div></form>`, (el) => {
+    $('#hn', el).focus();
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault();
+      try {
+        const r = await api('/api/huddles', { method: 'POST', body: { name: $('#hn', el).value } });
+        const me = await api('/api/me'); S.teams = me.teams; closeScrim();
+        renderRail(); await openTeam(r.teamId); huddleInvite();
+      } catch (x) { $('#err', el).textContent = x.message; }
+    };
+  });
 }
 function huddleInvite() {
   if (!isHuddle()) return;

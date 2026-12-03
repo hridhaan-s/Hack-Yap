@@ -31,9 +31,7 @@
         <span>Hack Yap</span>
       </a>
       <nav class="nav-links" aria-label="Main">
-        <a href="#why" class="hide-sm">Features</a>
-        <a href="#tune" class="tint hide-sm">Frequency</a>
-        <a href="#code" class="hide-sm">Code together</a>
+        <a href="#things" class="hide-sm">Features</a>
         <a href="#" class="hide-md">Changelog</a>
         <a href="/login">Sign in</a>
         <a href="/signup" class="btn btn-sm">Get <span class="hide-xs">Hack Yap</span><span class="show-xs">in</span></a>
@@ -69,123 +67,13 @@
         <h1>Where hackers <span class="rainbow">yap</span>.</h1>
         <p class="sub">Team chat, calls, screen share and listen-together music in one tab. Hack Yap is for builders who ship at 3am and want their friends in the room while they do it.</p>
         <div class="cta-row">
-          <a class="btn" href="/signup">Get Hack Yap, it's free</a>
-          <a class="btn btn-ghost" href="/huddle">Start a huddle, no account</a>
+          <a class="btn btn-big" href="/signup">Sign up</a>
+          <a class="btn btn-big btn-huddle" href="/huddle">Huddle now <small>(no login)</small></a>
         </div>
         <p class="tiny mono">no credit card. no "book a demo". just a tab. <a href="/login">already have an account?</a></p>
       </div>
     </section>
 
-    <!-- why -->
-    <section class="sec" id="why">
-      <div class="wrap">
-        <h2>Why Hack Yap?</h2>
-        <p class="lede">Because your group chat, your call app and your shared playlist shouldn't be three different tabs eating 4 GB of RAM.</p>
-
-        <div class="why-grid">
-          <article class="card">
-            <span class="card-ico" aria-hidden="true">#</span>
-            <h3>Rooms with doors</h3>
-            <p>Make a team, make some channels, drop an invite link in the group chat. Slide into DMs <span class="new">new</span> when it's not for #general.</p>
-          </article>
-
-          <article class="card" id="code">
-            <span class="card-ico" aria-hidden="true">{}</span>
-            <h3>Code that looks like code</h3>
-            <p>Triple backticks, real syntax highlighting. Paste the stack trace, or just paste the screenshot <span class="new">new</span>.</p>
-            <pre class="mini-code" aria-label="example code block"><code><span class="k">const</span> <span class="f">bug</span> = <span class="s">"not a bug"</span>; <span class="c">// feature</span></code></pre>
-          </article>
-
-          <article class="card">
-            <span class="card-ico" aria-hidden="true">))</span>
-            <h3>Hop on. Share screen.</h3>
-            <p>Every channel has a voice call and screen share built in. Pop the call into PiP and keep coding. No meeting to schedule the meeting.</p>
-          </article>
-
-          <article class="card" id="tune">
-            <span class="card-ico" aria-hidden="true">&#9835;</span>
-            <h3>Tune into a friend's Frequency</h3>
-            <p>Frequency is the music bit. Listen together from YouTube, YT Music or SoundCloud. Ad-free, synced to the beat, with lyrics and previews.</p>
-            <ul class="chips" aria-label="music effects">
-              <li>sped up</li><li>slowed + reverb</li><li>nightcore</li><li>bass boost</li>
-            </ul>
-          </article>
-
-          <article class="card">
-            <span class="card-ico" aria-hidden="true">@</span>
-            <h3>Your corner at /handle</h3>
-            <p>A public profile with your GitHub, repo cards and a custom profile picture <span class="new">new</span>. Send the link instead of a resume.</p>
-          </article>
-
-          <article class="card">
-            <span class="card-ico" aria-hidden="true">&#8984;</span>
-            <h3>Ctrl K everything</h3>
-            <p>Command palette plus slash commands. <span class="mono hl">/play</span> <span class="mono hl">/shrug</span> <span class="mono hl">/call</span>. Hands never leave the keyboard.</p>
-            <p class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- fast -->
-    <section class="sec fast" id="fast">
-      <div class="streaks" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="wrap">
-        <h2>Faster than your group chat's excuses</h2>
-        <p class="lede">Messages land before you finish blinking, and the drop hits everyone's ears at the same time. That's the whole point.</p>
-
-        <div class="bench" id="bench">
-          <div class="bench-head">
-            <p class="tiny">Message &rarr; everyone's screen. Lower is better.</p>
-            <button class="replay" type="button" id="replay">
-              <svg viewBox="0 0 20 20" width="14" height="14" aria-hidden="true"><path d="M4 10a6 6 0 1 0 2-4.5M4 3v3.5h3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              Replay
-            </button>
-          </div>
-          <div class="bars" data-max="400">
-            <div class="bar-row">
-              <span class="who">Hack Yap</span>
-              <div class="track"><div class="fill fill-us" data-v="42"></div></div>
-              <span class="num"><b data-v="42">0</b> ms</span>
-            </div>
-            <div class="bar-row">
-              <span class="who">the other apps</span>
-              <div class="track"><div class="fill fill-them" data-v="310"></div></div>
-              <span class="num"><b data-v="310">0</b> ms</span>
-            </div>
-            <div class="axis" aria-hidden="true"><span>0</span><span>400 ms</span></div>
-          </div>
-        </div>
-
-        <div class="mini-bench">
-          <div class="mb" data-max="1200">
-            <p class="mb-t">Song &rarr; everyone's ears</p>
-            <p class="mb-big">in sync</p>
-            <div class="mb-row"><span>us</span><div class="track sm"><div class="fill fill-us" data-v="60"></div></div><span class="mono">~60 ms</span></div>
-            <div class="mb-row"><span>"can u hear it?"</span><div class="track sm"><div class="fill fill-them" data-v="1100"></div></div><span class="mono">~1.1 s</span></div>
-          </div>
-          <div class="mb" data-max="900">
-            <p class="mb-t">RAM at idle</p>
-            <p class="mb-big">5&times; less</p>
-            <div class="mb-row"><span>us</span><div class="track sm"><div class="fill fill-us" data-v="140"></div></div><span class="mono">~140 MB</span></div>
-            <div class="mb-row"><span>them</span><div class="track sm"><div class="fill fill-them" data-v="760"></div></div><span class="mono">~760 MB</span></div>
-          </div>
-          <div class="mb" data-max="5">
-            <p class="mb-t">Cold open</p>
-            <p class="mb-big">blink</p>
-            <div class="mb-row"><span>us</span><div class="track sm"><div class="fill fill-us" data-v="0.8"></div></div><span class="mono">~0.8 s</span></div>
-            <div class="mb-row"><span>them</span><div class="track sm"><div class="fill fill-them" data-v="4.6"></div></div><span class="mono">~4.6 s</span></div>
-          </div>
-          <div class="mb" data-max="6">
-            <p class="mb-t">Tabs you need open</p>
-            <p class="mb-big">just one</p>
-            <div class="mb-row"><span>us</span><div class="track sm"><div class="fill fill-us" data-v="1"></div></div><span class="mono">1</span></div>
-            <div class="mb-row"><span>them</span><div class="track sm"><div class="fill fill-them" data-v="4"></div></div><span class="mono">4</span></div>
-          </div>
-        </div>
-        <p class="tiny disclaimer">* vibes-based benchmark. measured on a laptop at 3am with a stopwatch and a friend on bad wifi. not science. directionally true.</p>
-      </div>
-    </section>
 
     <!-- marquee -->
     <section class="sec" id="things">
@@ -239,12 +127,37 @@
   </main>
 
   <footer class="foot">
-    <div class="wrap foot-in">
-      <img class="foot-logo" src="/assets/logo.svg" alt="Hack Yap" width="110" height="26">
-      <span>built by TEAM HR &middot; for hackers who ship</span>
+    <div class="wrap foot-grid">
+      <div class="foot-brand">
+        <img class="foot-logo" src="/assets/logo.svg" alt="Hack Yap" width="110" height="26">
+        <p>Team chat, calls, screen share and music for people who ship. Built by TEAM HR.</p>
+        <p class="foot-promise mono">free · no ads · calls never recorded</p>
+      </div>
+      <nav class="foot-col" aria-label="Product">
+        <b>Product</b>
+        <a href="/huddle">Start a huddle</a>
+        <a href="/signup">Sign up</a>
+        <a href="/login">Sign in</a>
+        <a href="#things">Features</a>
+      </nav>
+      <nav class="foot-col" aria-label="Trust">
+        <b>Trust</b>
+        <a href="/privacy">Privacy policy</a>
+        <a href="/privacy#delete">Delete your data</a>
+        <a href="/privacy#calls">How calls work</a>
+      </nav>
+      <nav class="foot-col" aria-label="Project">
+        <b>Project</b>
+        <a href="https://github.com/hridhaan-s/frequency" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/hridhaan-s/frequency/issues" target="_blank" rel="noopener">Report a bug</a>
+      </nav>
+    </div>
+    <div class="wrap foot-bottom">
+      <span>&copy; <span id="yr">2026</span> Hack Yap</span>
       <span class="mono tiny">v0 &middot; still warm</span>
     </div>
   </footer>
+  <script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
 
   <script src="/js/landing.js" defer></script>
 </body>

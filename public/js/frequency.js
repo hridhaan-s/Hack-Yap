@@ -70,12 +70,14 @@ const FM = {
       this.onair.set(m.state.key, { ...m.state, current: m.state.current });
       if (m.state.current?.id !== prevId) { this.lyrics = { id: null, data: null }; if (this.np) this.loadLyrics(); }
       this.sync(); this.renderBar(); this.renderNP(); this.renderSide();
+      if (typeof CallX !== 'undefined') CallX.paintMusic?.();
       if (this.open && this.tab === 'foryou') this.renderView();
     } else if (m.t === 'fm.gone') {
       if (this.key === m.key) this.untune();
     } else if (m.t === 'fm.onair') {
       this.onair.set(m.room.key, m.room);
       this.renderSide(); renderChannels(); renderInspector();
+      if (typeof CallX !== 'undefined') CallX.paintMusic?.();
       if (this.open && this.tab === 'foryou') this.renderOnAir();
     } else if (m.t === 'fm.onair.all') {
       this.onair = new Map(m.rooms.map((r) => [r.key, r]));

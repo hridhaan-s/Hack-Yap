@@ -18,6 +18,8 @@ const CallX = {
   active: null, speakSince: new Map(), activeAt: 0, big: null,
   layoutMode: store.get('cx.layout', 'speaker'),
   chat: store.get('cx.chat', false),
+  hyChat: store.get('cx.hychat', true),
+  scene: store.get('cx.scene', 'aurora'),
   ac: null, ringLoop: null, backLoop: null, ro: null, dockSig: '', pillSig: '',
 
   // ================================================================== hooks
@@ -89,6 +91,15 @@ const CallX = {
   // ================================================================== call screen
   render() {
     const el = $('#callView'), main = $('#app .main'); if (!el || !main) return;
+    const huddle = this.inHuddle();
+    if (huddle && this.roomTeam !== S.team) { this.roomTeam = S.team; S.view = 'call'; }
+    if (huddle && S.view === 'call' && Call.channelId !== S.channel) {
+      main.classList.add('call-mode');
+      this.paintPill();
+      this.roomLobby(el);
+      this.applyChat();
+      return;
+    }
     const show = !!(S.view === 'call' && Call.channelId && Call.channelId === S.channel && !FM.open);
     main.classList.toggle('call-mode', show);
     this.paintPill();
@@ -102,10 +113,53 @@ const CallX = {
     this.update(el);
   },
 
+  inHuddle() { return typeof isHuddle === 'function' && isHuddle() && !!S.channel && !FM.open; },
+  SCENES: [['aurora', 'Aurora'], ['grid', 'Grid'], ['stars', 'Stars'], ['waves', 'Waves'], ['off', 'Off']],
+  sceneHTML() { return `<div class="hy-bg scene-${esc(this.scene)}" aria-hidden="true"><i></i><i></i><i></i></div>`; },
+  setScene(k) { this.scene = k; store.set('cx.scene', k); $$('#callView .hy-bg').forEach((b) => { b.className = `hy-bg scene-${k}`; }); },
+  scenePicker(anchor) {
+    const m = this.pop(anchor, `<div class="cx-mh">Room background</div>${this.SCENES.map(([k, l]) => `<button class="cx-mi ${this.scene === k ? 'on' : ''}" data-scene="${k}"><span class="hy-sw scene-${k}"></span><span>${l}</span></button>`).join('')}`);
+    m.onclick = (e) => { const b = e.target.closest('[data-scene]'); if (!b) return; this.setScene(b.dataset.scene); this.closePop(); };
+  },
+  /** Huddle join screen: who's in, join (with the device preview), or just chat. */
+  roomLobby(el) {
+    const c = channel(S.channel); if (!c) return;
+    const inCall = S.calls[c.id] || [];
+    const online = [...S.members.values()].filter((u) => u.online);
+    const sig = JSON.stringify([c.id, inCall.map((p) => p.userId), online.map((u) => u.id), this.scene]);
+    if (el.dataset.lobby === sig && $('.hy-lobby', el)) return;
+    el.dataset.lobby = sig; el.dataset.ch = '';
+    this.ro?.disconnect(); this.ro = null;
+    const people = inCall.length ? inCall.map((p) => user(p.userId)) : online;
+    el.innerHTML = `<div class="cx-call hy-lobby">${this.sceneHTML()}
+      <header class="cx-head"><span class="cx-sp"></span>
+        <button class="cx-chip" data-cx="scene" title="Room background">${icon('sparkle', 14)}<span>Background</span></button>
+        <button class="cx-chip" data-cx="chat" title="Chat">${icon('chat', 14)}<span>Chat</span></button></header>
+      <div class="hy-lobby-in">
+        <span class="hy-kick mono">huddle room</span>
+        <h1>${esc(teamOf(S.team)?.name || 'Huddle')}</h1>
+        ${people.length ? `<div class="hy-faces">${people.slice(0, 8).map((u) => avatar(u)).join('')}</div>` : ''}
+        <p class="hy-sub">${inCall.length ? `${inCall.length} in the room right now` : online.length > 1 ? `${online.length} online, nobody’s in the room yet` : 'Nobody’s in the room yet. Start it and share the link.'}</p>
+        <div class="hy-acts"><button class="hy-join" data-cx="join">${icon('phone', 18)} ${inCall.length ? 'Join room' : 'Start the room'}</button>
+          <button class="hy-ghost" data-cx="invite">${icon('link', 16)} Copy invite link</button></div>
+        <p class="hy-fine">You’ll check your mic and camera first. Share your screen, play music, chat on the side.</p>
+      </div></div>`;
+    el.onclick = (e) => {
+      const a = e.target.closest('[data-cx]')?.dataset.cx; if (!a) return;
+      if (a === 'join') return Call.join(c.id);
+      if (a === 'invite') return copyHuddleLink();
+      if (a === 'scene') return this.scenePicker(e.target.closest('[data-cx]'));
+      if (a === 'chat') return this.toggleChat();
+    };
+  },
+  chatOn() { return this.inHuddle() ? this.hyChat !== false : this.chat; },
+
   skeleton(el) {
+    el.dataset.lobby = '';
     el.dataset.ch = String(Call.channelId);
     this.dockSig = '';
-    el.innerHTML = `<div class="cx-call">
+    const roomy = this.inHuddle();
+    el.innerHTML = `<div class="cx-call ${roomy ? 'hy-room' : ''}">${roomy ? this.sceneHTML() : ''}
       <header class="cx-head">
         <button class="cx-ib" data-cx="back" title="Back to chat">${icon('chevron', 18)}</button>
         <div class="cx-title"><b id="cxName"></b><span class="cx-sub"><span class="live-dot"></span><span class="cv-time" id="cvTime">0:00</span><span class="cx-dot">·</span><span id="cxCount"></span></span></div>
@@ -115,8 +169,11 @@ const CallX = {
         <span class="cx-sp"></span>
         <button class="cx-chip" data-cx="ring" title="Ring people into this call">${icon('bell', 14)}<span>Ring</span></button>
         <button class="cx-chip cx-lay" data-cx="layout" title="Speaker view / grid"></button>
+        ${roomy ? `<button class="cx-chip" data-cx="invite" title="Copy invite link">${icon('link', 14)}<span>Invite</span></button>
+        <button class="cx-chip" data-cx="scene" title="Room background">${icon('sparkle', 14)}<span>Background</span></button>` : ''}
         <button class="cx-chip cx-q" data-cx="keys" title="Keyboard shortcuts">?</button>
       </header>
+      ${channel(Call.channelId)?.dm ? '' : '<div class="hy-music" id="hyMusic"></div>'}
       <div class="cx-stage"></div>
       <div class="cx-dock-wrap"><div class="cx-dock" id="cxDock"></div></div>
     </div>`;
@@ -175,6 +232,7 @@ const CallX = {
       const v = $('video', d); setTimeout(() => { if (v) v.srcObject = null; d.remove(); }, 350);
     }
     this.pickBig(tiles);
+    this.paintMusic();
     this.applyChat();
     this.paintTop(); this.paintHands();
     this.layout();
@@ -188,7 +246,7 @@ const CallX = {
     const people = tiles.filter((t) => t.kind === 'person');
     let big = null, self = null;
     if (Call.focus) big = Call.focus;
-    else if (tiles.some((t) => t.kind === 'screen')) big = tiles.find((t) => t.kind === 'screen').key;
+    else if (tiles.filter((t) => t.kind === 'screen').length === 1) big = tiles.find((t) => t.kind === 'screen').key;
     else if (people.length >= 3) {
       if (!this.active || !people.some((p) => p.cid === this.active)) this.active = (people.find((p) => !p.me) || people[0]).cid;
       if (this.layoutMode === 'speaker') big = 'cam:' + this.active;
@@ -215,6 +273,32 @@ const CallX = {
     };
     const big = this.big && els.find((e) => e.dataset.key === this.big);
     els.forEach((e) => e.classList.remove('cx-big', 'cx-strip', 'cx-self'));
+    // two or more screens shared (nothing pinned): every screen gets the big area, side by side; faces go in a strip
+    const screens = els.filter((e) => e.classList.contains('screen'));
+    if (!Call.focus && screens.length >= 2) {
+      stage.classList.add('mode-stage');
+      const faces = els.filter((e) => !screens.includes(e));
+      let sh = faces.length ? Math.round(Math.min(110, Math.max(64, H * 0.16))) : 0;
+      let sw = faces.length ? Math.min(sh * 1.6, (W - gap * (faces.length - 1)) / faces.length) : 0;
+      if (faces.length && sw < sh) sh = Math.max(50, sw);
+      const top = H - (faces.length ? sh + gap : 0), n = screens.length;
+      let best = null;
+      for (let cols = 1; cols <= n; cols++) {
+        const rows = Math.ceil(n / cols), cw = (W - gap * (cols - 1)) / cols, ch = (top - gap * (rows - 1)) / rows;
+        const tw = Math.min(cw, ch * 1.78), area = tw * tw / 1.78;
+        if (!best || area > best.area + 1) best = { cols, rows, cw, ch, area };
+      }
+      const tw = best.cw, th = best.ch, y0 = (top - (best.rows * th + (best.rows - 1) * gap)) / 2;
+      screens.forEach((e, i) => {
+        e.classList.add('cx-big');
+        const r = Math.floor(i / best.cols), c = i % best.cols, inRow = r === best.rows - 1 ? n - r * best.cols : best.cols;
+        const x0 = (W - (inRow * tw + (inRow - 1) * gap)) / 2;
+        put(e, x0 + c * (tw + gap), y0 + r * (th + gap), tw, th);
+      });
+      const total = faces.length * sw + (faces.length - 1) * gap;
+      faces.forEach((e, i) => { e.classList.add('cx-strip'); put(e, (W - total) / 2 + i * (sw + gap), H - sh, sw, sh); });
+      return;
+    }
     stage.classList.toggle('mode-stage', !!big && els.length > 1);
     if (big && els.length > 1) {
       big.classList.add('cx-big');
@@ -259,7 +343,7 @@ const CallX = {
   paintDock() {
     const dock = $('#cxDock'); if (!dock) return;
     const up = this.hands.has(S.cid);
-    const sig = JSON.stringify([Call.muted, !!Call.cam, Call.sharing, up, this.chat, Call.deaf, window.innerWidth > 1100]);
+    const sig = JSON.stringify([Call.muted, !!Call.cam, Call.sharing, up, this.chatOn(), Call.deaf, window.innerWidth > 1100]);
     if (sig === this.dockSig) return;
     this.dockSig = sig;
     const b = (c, ic, label, tip, cls = '') => `<button class="cx-db ${cls}" data-c="${c}" aria-label="${label}" data-tip="${tip}">${ic}<span>${label}</span></button>`;
@@ -269,7 +353,7 @@ const CallX = {
       b('share', icon('screen', 22), Call.sharing ? 'Stop' : 'Share', `${Call.sharing ? 'Stop sharing' : 'Share screen'} · S`, Call.sharing ? 'on blue' : 'nomob') +
       b('react', icon('smile', 22), 'React', 'Reactions') +
       b('hand', icon('hand', 22), up ? 'Lower' : 'Hand', `${up ? 'Lower' : 'Raise'} hand · H`, up ? 'on amber' : '') +
-      b('chat', icon('chat', 22), 'Chat', window.innerWidth > 1100 ? `${this.chat ? 'Hide' : 'Show'} chat beside the call` : 'Switch to chat', this.chat && window.innerWidth > 1100 ? 'on' : '') +
+      b('chat', icon('chat', 22), 'Chat', window.innerWidth > 1100 ? `${this.chatOn() ? 'Hide' : 'Show'} chat beside the call` : 'Switch to chat', this.chatOn() && window.innerWidth > 1100 ? 'on' : '') +
       b('more', icon('dots', 22), 'More', 'Devices, layout, pop out', Call.deaf ? 'off' : '') +
       b('leave', icon('hangup', 26), 'Leave', 'Leave call', 'red');
   },
@@ -294,6 +378,8 @@ const CallX = {
       if (a === 'ring') return this.ringPicker(x);
       if (a === 'layout') return this.setLayout(this.layoutMode === 'speaker' ? 'grid' : 'speaker');
       if (a === 'keys') return this.keysHelp(x);
+      if (a === 'scene') return this.scenePicker(x);
+      if (a === 'invite') return copyHuddleLink();
       return;
     }
     // tap a tile to spotlight it (tap again to go back)
@@ -307,15 +393,44 @@ const CallX = {
 
   toggleChat() {
     if (window.innerWidth <= 1100) { S.view = 'chat'; renderHeader(); this.render(); return; }
-    this.chat = !this.chat; store.set('cx.chat', this.chat);
-    if (this.chat && S.inspector) setInspector(false); // three columns beside a call is too many
+    if (this.inHuddle()) { this.hyChat = !this.chatOn(); store.set('cx.hychat', this.hyChat); }
+    else { this.chat = !this.chat; store.set('cx.chat', this.chat); }
+    if (this.chatOn() && S.inspector) setInspector(false); // three columns beside a call is too many
+    this.dockSig = '';
     this.render();
-    if (this.chat) { scrollBottom(true); $('#input')?.focus(); }
+    if (this.chatOn()) { scrollBottom(true); $('#input')?.focus(); }
+  },
+
+  /** Music bar inside the call: the channel's Frequency, right there in the room. */
+  paintMusic() {
+    const el = $('#hyMusic'); if (!el) return;
+    const key = `c:${Call.channelId}`, tuned = FM.key === key;
+    const st = tuned ? FM.st : FM.onair.get(key);
+    const cur = st?.current;
+    const sig = JSON.stringify([key, tuned, cur?.id, !!st?.paused, (st?.listeners || []).length]);
+    if (el.dataset.sig === sig) return;
+    el.dataset.sig = sig;
+    el.innerHTML = cur
+      ? `${FM.art(cur, 'hy-art')}<div class="hy-t"><b>${esc(cur.title)}</b><span>${esc(cur.artist)}${st.listeners?.length ? ` · ${st.listeners.length} listening` : ''}${st.paused ? ' · paused' : ''}</span></div>
+        ${tuned ? `<button class="hy-mb" data-hm="toggle" title="${st.paused ? 'Play' : 'Pause'}">${icon(st.paused ? 'play' : 'pause', 16)}</button>
+          <button class="hy-mb" data-hm="next" title="Skip">${icon('skip', 16)}</button>
+          <button class="hy-mb" data-hm="lyrics" title="Lyrics and queue">${icon('music', 15)}</button>`
+        : `<button class="hy-tune" data-hm="tune">${icon('volume', 14)} Tune in</button>`}
+        <button class="hy-mb" data-hm="add" title="Add a song">${icon('plus', 16)}</button>`
+      : `<span class="hy-none">${icon('music', 15)} No music in the room</span><button class="hy-tune" data-hm="add">${icon('plus', 14)} Put on a song</button>`;
+    el.onclick = (e) => {
+      const a = e.target.closest('[data-hm]')?.dataset.hm; if (!a) return;
+      if (a === 'tune') { FM.tune(key); return; }
+      if (a === 'toggle') return FM.toggle();
+      if (a === 'next') return FM.ctl('next');
+      if (a === 'lyrics') return FM.setNP(true);
+      if (a === 'add') { if (FM.key !== key) FM.tune(key); FM.show('search'); }
+    };
   },
 
   applyChat() {
     const main = $('#app .main'); if (!main) return;
-    main.classList.toggle('call-chat', !!(this.chat && Call.channelId && window.innerWidth > 1100 && main.classList.contains('call-mode')));
+    main.classList.toggle('call-chat', !!(this.chatOn() && (Call.channelId || this.inHuddle()) && window.innerWidth > 1100 && main.classList.contains('call-mode')));
   },
 
   // ================================================================== floating mini pill (when you're elsewhere)

@@ -297,3 +297,72 @@
 @media (max-width: 380px) { .cx-db { width: 42px; height: 42px; } }
 .cx-missed > div { flex: 1; }
 .cx-missed .cx-chip, .cx-missed .icon-btn { flex: none; }
+
+/* ================================================================ huddle room */
+.cx-call { position: relative; }
+.cx-call > .cx-head, .cx-call > .cx-stage, .cx-call > .cx-dock-wrap, .cx-call > .hy-music, .hy-lobby-in { position: relative; z-index: 1; }
+/* moving backgrounds: slow, dim, never busy */
+.hy-bg { position: absolute; inset: 0; overflow: hidden; z-index: 0; pointer-events: none; background: #000; }
+.hy-bg i { position: absolute; display: block; }
+.scene-aurora i { width: 60vmax; height: 60vmax; border-radius: 50%; filter: blur(90px); opacity: .28; animation: hyDrift 38s ease-in-out infinite alternate; }
+.scene-aurora i:nth-child(1) { background: #30d158; left: -18vmax; top: -22vmax; }
+.scene-aurora i:nth-child(2) { background: #5e5ce6; right: -22vmax; top: 6vmax; animation-duration: 46s; animation-delay: -12s; }
+.scene-aurora i:nth-child(3) { background: #ff375f; left: 20vmax; bottom: -30vmax; opacity: .16; animation-duration: 52s; animation-delay: -24s; }
+@keyframes hyDrift { 0% { transform: translate(0, 0) scale(1); } 50% { transform: translate(8vmax, 5vmax) scale(1.12); } 100% { transform: translate(-6vmax, 9vmax) scale(.94); } }
+.scene-grid { background: radial-gradient(ellipse at 50% 120%, rgba(48,209,88,.16), transparent 60%), #000; }
+.scene-grid i:nth-child(1) { left: -50%; right: -50%; bottom: -10%; height: 70%; transform: perspective(420px) rotateX(62deg); transform-origin: 50% 100%;
+  background-image: linear-gradient(rgba(48,209,88,.22) 1px, transparent 1px), linear-gradient(90deg, rgba(48,209,88,.22) 1px, transparent 1px);
+  background-size: 56px 56px; animation: hyGrid 7s linear infinite; mask-image: linear-gradient(to top, #000 30%, transparent); -webkit-mask-image: linear-gradient(to top, #000 30%, transparent); }
+@keyframes hyGrid { to { background-position: 0 56px, 0 0; } }
+.scene-stars i { inset: -50%; background-image: radial-gradient(1.2px 1.2px at 20% 30%, #fff, transparent), radial-gradient(1px 1px at 70% 60%, #fff, transparent), radial-gradient(1.4px 1.4px at 40% 80%, #cfd8ff, transparent), radial-gradient(1px 1px at 85% 15%, #fff, transparent), radial-gradient(1px 1px at 10% 70%, #ffd3f0, transparent);
+  background-size: 240px 240px; opacity: .55; animation: hyStars 120s linear infinite; }
+.scene-stars i:nth-child(2) { background-size: 380px 380px; opacity: .35; animation-duration: 200s; }
+.scene-stars i:nth-child(3) { display: none; }
+@keyframes hyStars { to { transform: translate(240px, 120px); } }
+.scene-waves { background: #000; }
+.scene-waves i { left: -50%; width: 200%; height: 46%; bottom: -8%; border-radius: 45%; opacity: .14; animation: hyWave 24s linear infinite; }
+.scene-waves i:nth-child(1) { background: #0a84ff; }
+.scene-waves i:nth-child(2) { background: #64d2ff; bottom: -14%; animation-duration: 32s; animation-direction: reverse; opacity: .1; }
+.scene-waves i:nth-child(3) { background: #5e5ce6; bottom: -20%; animation-duration: 40s; opacity: .08; }
+@keyframes hyWave { to { transform: rotate(360deg); } }
+.scene-off i { display: none; }
+@media (prefers-reduced-motion: reduce) { .hy-bg i { animation: none !important; } }
+.hy-room .cx-stage .tile:not(.has-video) { background: rgba(20,20,24,.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+/* swatches in the picker */
+.hy-sw { width: 26px; height: 18px; border-radius: 6px; flex: none; border: 0.5px solid rgba(255,255,255,.2); }
+.hy-sw.scene-aurora { background: linear-gradient(120deg, #30d158, #5e5ce6 60%, #ff375f); }
+.hy-sw.scene-grid { background: #000 repeating-linear-gradient(90deg, rgba(48,209,88,.6) 0 1px, transparent 1px 6px); }
+.hy-sw.scene-stars { background: #000 radial-gradient(1px 1px at 30% 40%, #fff, transparent) , radial-gradient(1px 1px at 70% 70%, #fff, transparent); }
+.hy-sw.scene-waves { background: linear-gradient(180deg, #000 40%, #0a84ff); }
+.hy-sw.scene-off { background: #000; }
+.cx-mh { padding: 6px 10px 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color: rgba(255,255,255,.5); }
+.cx-mi.on { background: rgba(255,255,255,.08); }
+
+/* join screen */
+.hy-lobby { display: flex; flex-direction: column; height: 100%; }
+.hy-lobby-in { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 4px; }
+.hy-kick { font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #30d158; }
+.hy-lobby h1 { font-size: clamp(32px, 6vw, 56px); letter-spacing: -0.03em; margin: 6px 0 14px; color: #fff; }
+.hy-faces { display: flex; margin-bottom: 10px; }
+.hy-faces .avatar { width: 52px; height: 52px; margin-left: -12px; border: 3px solid #000; }
+.hy-faces .avatar:first-child { margin-left: 0; }
+.hy-sub { color: rgba(255,255,255,.65); font-size: 15px; margin: 0 0 22px; }
+.hy-acts { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.hy-join { height: 56px; padding: 0 28px; border: 0; border-radius: 18px; background: #30d158; color: #000; font: 700 17px var(--font); display: inline-flex; align-items: center; gap: 10px; cursor: pointer; box-shadow: 0 12px 40px rgba(48,209,88,.3); transition: transform .15s; }
+.hy-join:hover { transform: translateY(-1px); }
+.hy-ghost { height: 56px; padding: 0 20px; border-radius: 18px; border: 0.5px solid rgba(255,255,255,.2); background: rgba(255,255,255,.06); color: #fff; font: 600 15px var(--font); display: inline-flex; align-items: center; gap: 8px; cursor: pointer; backdrop-filter: blur(10px); }
+.hy-fine { margin: 18px 0 0; font-size: 13px; color: rgba(255,255,255,.45); }
+
+/* music bar in the call */
+.hy-music { display: flex; align-items: center; gap: 10px; margin: 0 14px 8px; padding: 8px 10px; border-radius: 16px; background: rgba(20,20,24,.7); border: 0.5px solid rgba(255,255,255,.1); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); min-height: 48px; }
+.hy-music:empty { display: none; }
+.hy-music .hy-art { width: 36px; height: 36px; border-radius: 9px; flex: none; background-size: cover; background-position: center; background-color: #1c1c1e; }
+.hy-music .hy-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.hy-music .hy-t b { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+.hy-music .hy-t span { font-size: 12px; color: rgba(255,255,255,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hy-music .hy-none { flex: 1; display: inline-flex; align-items: center; gap: 8px; color: rgba(255,255,255,.55); font-size: 13px; }
+.hy-mb { width: 34px; height: 34px; border-radius: 10px; border: 0; background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; cursor: pointer; flex: none; }
+.hy-mb:hover { background: rgba(255,255,255,.16); }
+.hy-tune { height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: #30d158; color: #000; font: 600 13px var(--font); display: inline-flex; align-items: center; gap: 6px; cursor: pointer; flex: none; }
+@media (max-width: 600px) { .hy-music { margin: 0 8px 6px; } .hy-music .hy-t span { display: none; } }
+.rail-huddle { color: #30d158; }
