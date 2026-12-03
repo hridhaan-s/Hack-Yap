@@ -1,5 +1,5 @@
-/* Frequency landing page. Vanilla JS, no build step.
-   - hero: chrome "≋" sound-wave glyph in three.js (lazy dynamic import, SVG fallback)
+/* Hack Yap landing page. Vanilla JS, no build step.
+   - hero: chrome speech bubble with a ">_" prompt in three.js (lazy dynamic import, SVG fallback)
    - vibes-based benchmark bars with replay
    - marquee rows */
 (function () {
@@ -28,7 +28,7 @@
       buildScene(mods[0], mods[1].RoomEnvironment, stage, canvas);
     }).catch(function (err) {
       // CDN blocked or offline: the SVG fallback is already on screen.
-      console.warn("[frequency] 3D hero unavailable, using fallback.", err && err.message);
+      console.warn("[hack yap] 3D hero unavailable, using fallback.", err && err.message);
     });
   }
 
@@ -55,60 +55,120 @@
     var l2 = new THREE.DirectionalLight(0x8fd3ff, 2.0); l2.position.set(4, -2, 3); scene.add(l2);
     var l3 = new THREE.DirectionalLight(0xc8ffe0, 1.0); l3.position.set(0, 4, -3); scene.add(l3);
 
-    // One capsule-shaped lathe, laid along x. The shader bends it into a wave.
-    var R = 0.21, L = 3.1, pts = [], N = 220;
-    for (var i = 0; i <= N; i++) {
-      var y = -L / 2 - R + (i / N) * (L + 2 * R);
-      var d = Math.max(0, Math.abs(y) - L / 2);
-      var r = Math.sqrt(Math.max(0, R * R - d * d));
-      pts.push(new THREE.Vector2(Math.max(r, 0.0001), y));
-    }
-    var geo = new THREE.LatheGeometry(pts, 56);
-    geo.rotateZ(-Math.PI / 2);
+    // Speech bubble: rounded rect body + curved tail, extruded with a fat bevel.
+    var W = 3.2, H = 2.3, R = 0.72;
+    var x0 = -W / 2, x1 = W / 2, y0 = -H / 2, y1 = H / 2;
+    var s = new THREE.Shape();
+    s.moveTo(x0 + 1.05, y0);
+    s.lineTo(x1 - R, y0);
+    s.absarc(x1 - R, y0 + R, R, -Math.PI / 2, 0, false);
+    s.lineTo(x1, y1 - R);
+    s.absarc(x1 - R, y1 - R, R, 0, Math.PI / 2, false);
+    s.lineTo(x0 + R, y1);
+    s.absarc(x0 + R, y1 - R, R, Math.PI / 2, Math.PI, false);
+    s.lineTo(x0, y0 + R * 0.6);
+    s.quadraticCurveTo(x0, y0 - 0.32, x0 - 0.2, y0 - 0.78);          // down to the tail tip
+    s.quadraticCurveTo(x0 + 0.62, y0 - 0.46, x0 + 1.05, y0);          // and back up
 
-    var shared = { uTime: { value: 0 }, uAmp: { value: 0.3 } };
-    var group = new THREE.Group();
-    var rows = [0.68, 0, -0.68];
-
-    rows.forEach(function (yOff, idx) {
-      var mat = new THREE.MeshPhysicalMaterial({
-        color: 0x9ea2b0,
-        metalness: 1,
-        roughness: 0.14,
-        clearcoat: 1,
-        clearcoatRoughness: 0.06,
-        iridescence: 1,
-        iridescenceIOR: 1.55,
-        iridescenceThicknessRange: [180, 720],
-        envMapIntensity: 1.25
-      });
-      var phase = { value: idx * 0.55 };
-      mat.onBeforeCompile = function (shader) {
-        shader.uniforms.uTime = shared.uTime;
-        shader.uniforms.uAmp = shared.uAmp;
-        shader.uniforms.uPhase = phase;
-        shader.vertexShader = "uniform float uTime;\nuniform float uAmp;\nuniform float uPhase;\n" +
-          shader.vertexShader
-            .replace("#include <beginnormal_vertex>", [
-              "#include <beginnormal_vertex>",
-              "float wk = 2.05;",
-              "float wa = uAmp * (0.75 + 0.25 * cos(position.x * 0.9));",
-              "float wp = position.x * wk + uTime + uPhase;",
-              "float dfy = wa * wk * cos(wp);",
-              "float dfz = -0.35 * wa * wk * sin(wp);",
-              "objectNormal = normalize(vec3(objectNormal.x - dfy * objectNormal.y - dfz * objectNormal.z, objectNormal.y, objectNormal.z));"
-            ].join("\n"))
-            .replace("#include <begin_vertex>", [
-              "#include <begin_vertex>",
-              "transformed.y += wa * sin(wp);",
-              "transformed.z += 0.35 * wa * cos(wp);"
-            ].join("\n"));
-      };
-      var mesh = new THREE.Mesh(geo, mat);
-      mesh.position.y = yOff;
-      group.add(mesh);
+    // thin core + deep bevel = a soft, pillowy bubble instead of a flat slab
+    var depth = 0.2, bevel = 0.46;
+    var bubbleGeo = new THREE.ExtrudeGeometry(s, {
+      depth: depth, curveSegments: 48,
+      bevelEnabled: true, bevelThickness: bevel, bevelSize: 0.34, bevelSegments: 18
     });
-    group.rotation.set(0.18, -0.35, -0.06);
+    bubbleGeo.translate(0, 0, -depth / 2);
+    var front = depth / 2 + bevel;
+
+    // The extruded caps are flat, which reads as one big mirror. Instead of adding
+    // geometry, bend the cap normals in the shader as if the face were a soft pillow
+    // (superellipse falloff that hugs the rounded rect). The glyph sits on the
+    // pillow's virtual surface.
+    var BULGE = 0.34;
+    function bulgeAt(x, y) {
+      var u = x / (W / 2), v = y / (H / 2);
+      var f = 1 - (u * u * u * u + v * v * v * v);
+      return f > 0 ? BULGE * f * f : 0;
+    }
+    var pillow = {
+      uFront: { value: front },
+      uHalf: { value: new THREE.Vector2(W / 2, H / 2) },
+      uBulge: { value: BULGE },
+      uNM: { value: new THREE.Matrix3() }
+    };
+
+    var chrome = new THREE.MeshPhysicalMaterial({
+      color: 0x9ea2b0,
+      metalness: 1,
+      roughness: 0.14,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      iridescence: 1,
+      iridescenceIOR: 1.55,
+      iridescenceThicknessRange: [180, 720],
+      envMapIntensity: 1.25
+    });
+    chrome.onBeforeCompile = function (shader) {
+      Object.assign(shader.uniforms, pillow);
+      shader.vertexShader = "varying vec3 vObj;\n" + shader.vertexShader.replace(
+        "#include <begin_vertex>", "#include <begin_vertex>\nvObj = position;");
+      shader.fragmentShader = [
+        "varying vec3 vObj;",
+        "uniform float uFront;",
+        "uniform vec2 uHalf;",
+        "uniform float uBulge;",
+        "uniform mat3 uNM;"
+      ].join("\n") + "\n" + shader.fragmentShader.replace("#include <normal_fragment_begin>", [
+        "#include <normal_fragment_begin>",
+        "if (abs(vObj.z) > uFront - 0.002) {",
+        "  vec2 q = vObj.xy / uHalf;",
+        "  float f = 1.0 - (q.x*q.x*q.x*q.x + q.y*q.y*q.y*q.y);",
+        "  if (f > 0.0) {",
+        "    vec2 df = -4.0 * vec2(q.x*q.x*q.x / uHalf.x, q.y*q.y*q.y / uHalf.y);",
+        "    vec2 g = uBulge * 2.0 * f * df;",
+        "    float sz = sign(vObj.z);",
+        "    vec3 on = normalize(vec3(-g.x, -g.y, sz));",
+        "    normal = normalize(uNM * on);",
+        "    nonPerturbedNormal = normal;",
+        "  }",
+        "}"
+      ].join("\n"));
+    };
+    var ink = new THREE.MeshPhysicalMaterial({
+      color: 0x07070b, metalness: 0.4, roughness: 0.22,
+      clearcoat: 1, clearcoatRoughness: 0.08, envMapIntensity: 0.9
+    });
+
+    var group = new THREE.Group();     // tilt + float
+    var body = new THREE.Group();      // squash when it "yaps"
+    group.add(body);
+    var bubble = new THREE.Mesh(bubbleGeo, chrome);
+    var mv = new THREE.Matrix4();
+    bubble.onBeforeRender = function (r, sc, cam) {
+      mv.multiplyMatrices(cam.matrixWorldInverse, bubble.matrixWorld);
+      pillow.uNM.value.getNormalMatrix(mv);
+    };
+    body.add(bubble);
+
+    // ">_" prompt, built from capsules so the strokes have round caps and joints
+    var stroke = 0.15;
+    function segment(ax, ay, bx, by) {
+      var dx = bx - ax, dy = by - ay, len = Math.sqrt(dx * dx + dy * dy);
+      var g = new THREE.CapsuleGeometry(stroke, len, 8, 20);
+      var m = new THREE.Mesh(g, ink);
+      var mx = (ax + bx) / 2, my = (ay + by) / 2;
+      m.position.set(mx, my, front + bulgeAt(mx, my) - 0.01);
+      m.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+      m.scale.z = 0.55;
+      return m;
+    }
+    var gx = -0.02;
+    body.add(segment(gx - 0.82, 0.44, gx - 0.22, 0));
+    body.add(segment(gx - 0.22, 0, gx - 0.82, -0.44));
+    var cursor = segment(gx + 0.12, -0.44, gx + 0.86, -0.44);
+    body.add(cursor);
+
+    group.position.y = 0.2;
+    group.rotation.set(0.12, -0.32, 0.04);
     scene.add(group);
 
     // sizing
@@ -117,13 +177,13 @@
       if (!w || !h) return;
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
-      // keep the glyph fully in frame on narrow screens
-      camera.position.z = w / h < 1.25 ? 8.4 * (1.25 / (w / h)) * 0.9 : 8.4;
+      // keep the bubble fully in frame on narrow screens
+      camera.position.z = w / h < 1.1 ? 8.4 * (1.1 / (w / h)) * 0.95 : 8.4;
       camera.updateProjectionMatrix();
     }
     resize();
 
-    // mouse: tilt toward the pointer, and "make noise" (bigger waves) when it moves
+    // mouse: tilt toward the pointer, and talk louder when it moves
     var target = { x: 0, y: 0 }, tilt = { x: 0, y: 0 }, energy = 0, lastMove = 0;
     if (!reduced) {
       window.addEventListener("pointermove", function (e) {
@@ -136,21 +196,25 @@
       }, { passive: true });
     }
 
-    var running = false, visible = true, raf = 0, last = performance.now(), t = 0;
+    var running = false, visible = true, raf = 0, last = performance.now(), t = 0, blink = 0;
     function frame(now) {
       raf = 0;
       var dt = Math.min(0.05, (now - last) / 1000);
       last = now;
-      t += dt * (1.1 + energy * 1.8);
+      t += dt * (1 + energy * 1.2);
       energy *= Math.pow(0.35, dt);
-      shared.uTime.value = t;
-      shared.uAmp.value = 0.28 + energy * 0.16;
-      tilt.x += (target.y * 0.28 - tilt.x) * Math.min(1, dt * 3);
-      tilt.y += (target.x * 0.45 - tilt.y) * Math.min(1, dt * 3);
-      group.rotation.x = 0.18 + tilt.x;
-      group.rotation.y = -0.35 + Math.sin(t * 0.18) * 0.35 + tilt.y;
-      group.rotation.z = -0.06 + Math.sin(t * 0.11) * 0.05;
-      group.position.y = Math.sin(t * 0.6) * 0.05;
+      tilt.x += (target.y * 0.3 - tilt.x) * Math.min(1, dt * 3);
+      tilt.y += (target.x * 0.5 - tilt.y) * Math.min(1, dt * 3);
+      group.rotation.x = 0.12 + tilt.x;
+      group.rotation.y = -0.32 + Math.sin(t * 0.35) * 0.3 + tilt.y;
+      group.rotation.z = 0.04 + Math.sin(t * 0.23) * 0.04;
+      group.position.y = 0.2 + Math.sin(t * 0.9) * 0.06;
+      // "yap": a little talking squash, louder when the pointer moves
+      var talk = Math.max(0, Math.sin(t * 7.5)) * (0.012 + energy * 0.05);
+      body.scale.set(1 + talk, 1 - talk * 0.8, 1 + talk * 0.5);
+      // blinking cursor
+      blink += dt;
+      cursor.visible = reduced || (blink % 1.06) < 0.62;
       renderer.render(scene, camera);
       if (running) raf = requestAnimationFrame(frame);
     }

@@ -1,4 +1,4 @@
-# Hosting Frequency
+# Hosting Hack Yap
 
 Thanks for hosting! It's one Docker command, and it runs on a home server or a VPS.
 
@@ -49,7 +49,7 @@ docker compose exec frequency yt-dlp -U   # update yt-dlp if YouTube playback br
 ```
 
 ## Backups
-Everything (accounts, messages, song cache) lives in `./data`.
+Everything (accounts, messages, uploads, song cache) lives in `./data`.
 Back up `./data/frequency.db` (the cache can be re-downloaded):
 ```bash
 docker compose exec frequency node -e "new (require('node:sqlite').DatabaseSync)('/data/frequency.db').exec(\"VACUUM INTO '/data/backup.db'\")"

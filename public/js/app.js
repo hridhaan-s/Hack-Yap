@@ -55,6 +55,18 @@ const ICONS = {
   github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>',
+  clip: '<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8"/>',
+  file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  download: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>',
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
+  at: '<circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/>',
+  video: '<rect x="2" y="6" width="14" height="12" rx="2.5"/><path d="m16 10 6-3.5v11L16 14"/>',
+  videoOff: '<path d="M3 3l18 18M10 6h3.5A2.5 2.5 0 0 1 16 8.5V10l6-3.5v11l-3.2-1.9M16 16v-.5A2.5 2.5 0 0 1 13.5 18h-9A2.5 2.5 0 0 1 2 15.5v-7A2.5 2.5 0 0 1 4.5 6"/>',
+  headphones: '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><rect x="17" y="14" width="5" height="7" rx="2"/>',
+  headOff: '<path d="M3 3l18 18M3 14v-2a9 9 0 0 1 14.6-7M21 12v2"/><rect x="2" y="14" width="5" height="7" rx="2"/><path d="M17 17v2a2 2 0 0 0 2 2h1"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
   fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>',
 };
@@ -77,11 +89,27 @@ const S = {
   channel: null, messages: new Map(), hasMore: new Map(),
   unread: new Map(), mentions: new Map(), teamUnread: new Map(),
   typing: new Map(), calls: {},
+  dms: [], view: 'chat',
   inspector: store.get('inspector', true),
 };
 const serverNow = () => Date.now() + S.offset;
-const user = (id) => S.members.get(id) || (S.me && S.me.id === id ? S.me : { id, name: 'Someone', handle: 'unknown', color: '#8e8e93' });
-const channel = (id) => S.channels.find((c) => c.id === id);
+function user(id) {
+  if (S.me && S.me.id === id) return S.members.get(id) || S.me;
+  const m = S.members.get(id); if (m) return m;
+  for (const d of S.dms) { const u = d.members.find((x) => x.id === id); if (u) return u; }
+  return { id, name: 'Someone', handle: 'unknown', color: '#8e8e93' };
+}
+const dmOthers = (d) => d.members.filter((u) => u.id !== S.me.id);
+const dmName = (d) => dmOthers(d).map((u) => u.name.split(' ')[0]).join(', ') || 'Just you';
+/** Team channel or DM, normalised to { id, name, topic, dm? } */
+function channel(id) {
+  const c = S.channels.find((x) => x.id === id);
+  if (c) return c;
+  const d = S.dms.find((x) => x.id === id);
+  if (!d) return undefined;
+  const o = dmOthers(d);
+  return { id: d.id, dm: true, members: d.members, name: dmName(d), topic: o.length === 1 ? (o[0].status || '@' + o[0].handle) : `${d.members.length} people` };
+}
 const teamOf = (id) => S.teams.find((t) => t.id === id);
 
 // ====================================================================== api + socket
@@ -125,6 +153,14 @@ function onEvent(m) {
     case 'presence': {
       const u = S.members.get(m.userId);
       if (u) { u.online = m.online; renderMembers(); }
+      for (const d of S.dms) for (const x of d.members) if (x.id === m.userId) x.online = m.online;
+      renderDMs();
+      break;
+    }
+    case 'dm': {
+      const i = S.dms.findIndex((d) => d.id === m.dm.id);
+      if (i >= 0) S.dms[i] = { ...S.dms[i], ...m.dm }; else S.dms.unshift(m.dm);
+      renderDMs();
       break;
     }
     case 'member':
@@ -142,7 +178,7 @@ function onEvent(m) {
       break;
     case 'call.state':
       if (m.members.length) S.calls[m.channelId] = m.members; else delete S.calls[m.channelId];
-      renderChannels(); renderHeader(); renderInspector(); renderCallPill();
+      renderChannels(); renderDMs(); renderHeader(); renderInspector(); renderCallPill(); renderCallView();
       break;
     case 'call.peers': Call.onPeers(m.peers); break;
     case 'call.signal': Call.onSignal(m.from, m.data); break;
@@ -159,51 +195,62 @@ function renderShell() {
     <aside class="sidebar">
       <div class="team-head"><h2 id="teamName"></h2>
         <button class="icon-btn" id="teamMenu" title="Team">${icon('chevron')}</button></div>
-      <button class="search-btn" id="searchBtn">${icon('search', 15)} Jump to… <span class="kbd">Ctrl K</span></button>
+      <button class="search-btn" id="searchBtn">${icon('search', 15)} <span>Jump to…</span> <span class="kbd">Ctrl K</span></button>
       <div class="side-scroll">
-        <div id="fmNavSlot" style="margin-top:6px"></div>
+        <div id="fmNavSlot"></div>
         <div class="side-sec">Channels <button class="icon-btn" id="newChannel" title="New channel">${icon('plus', 14)}</button></div>
         <div id="channels"></div>
+        <div class="side-sec">Direct messages <button class="icon-btn" id="newDM" title="New message">${icon('plus', 14)}</button></div>
+        <div id="dms"></div>
         <div id="onair"></div>
         <div class="side-sec" id="memberHead">Members</div>
         <div id="members"></div>
       </div>
       <div id="callPill"></div>
     </aside>
+    <div class="nav-scrim" id="navScrim"></div>
     <section class="main">
       <section id="fm"></section>
+      <section id="callView"></section>
       <header class="ch-head" id="chHead"></header>
       <div class="feed" id="feed"></div>
       <button class="jump" id="jump">${icon('chevron', 14)} New messages</button>
       <div class="typing" id="typing"></div>
       <div class="composer-wrap">
         <div class="slash" id="slash"></div>
-        <div class="composer">
+        <div class="composer" id="composer">
+          <div class="tray" id="tray"></div>
           <textarea id="input" rows="1" placeholder="Message" spellcheck="true"></textarea>
           <div class="composer-bar">
+            <button class="icon-btn" id="attachBtn" title="Attach files (or paste a screenshot)">${icon('clip', 17)}</button>
             <button class="icon-btn" id="codeBtn" title="Code block">${icon('code', 17)}</button>
             <button class="icon-btn" id="musicBtn" title="Frequency (music)">${icon('music', 17)}</button>
             <button class="icon-btn" id="repoBtn" title="Share a GitHub repo">${icon('github', 17)}</button>
-            <span class="hint"><b>Enter</b> to send · <b>Shift Enter</b> new line · <b>/</b> commands</span>
+            <span class="hint"><b>Enter</b> send · <b>Shift Enter</b> new line · <b>Ctrl V</b> paste screenshots · <b>/</b> commands</span>
             <button class="send" id="send" title="Send">${icon('send', 16)}</button>
           </div>
+          <input type="file" id="fileInput" multiple hidden>
         </div>
       </div>
+      <div class="drop" id="drop"><div>${icon('clip', 28)}<b>Drop to attach</b><span>Images, videos, files · up to 25 MB each</span></div></div>
     </section>
-    <aside class="inspector"><div class="inspector-scroll" id="inspector"></div></aside>
+    <aside class="inspector"><div class="inspector-head"><b>Details</b><button class="icon-btn" id="inspClose">${icon('x', 16)}</button></div><div class="inspector-scroll" id="inspector"></div></aside>
     <div class="fm-bar" id="fmBar"></div>`;
 
   $('#searchBtn').onclick = openPalette;
   $('#newChannel').onclick = sheetNewChannel;
+  $('#newDM').onclick = sheetNewDM;
   $('#teamMenu').onclick = (e) => teamMenu(e.currentTarget);
   $('#jump').onclick = () => scrollBottom(true);
   $('#feed').addEventListener('scroll', onFeedScroll);
+  $('#navScrim').onclick = () => $('#app').classList.remove('nav-open');
+  $('#inspClose').onclick = () => setInspector(false);
   bindComposer();
 }
 
 function renderRail() {
   const rail = $('#rail'); if (!rail) return;
-  rail.innerHTML = S.teams.map((t) => {
+  rail.innerHTML = `<a class="rail-logo" href="/" title="Hack Yap"><img src="/favicon.svg" alt="Hack Yap"></a>` + S.teams.map((t) => {
     const n = S.teamUnread.get(t.id) || 0;
     return `<button class="team-btn ${t.id === S.team ? 'active' : ''}" data-team="${t.id}" style="--c:${esc(t.color)}" title="${esc(t.name)}">${esc(initial(t.name))}${n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
   }).join('') + `<button class="rail-add" id="addTeam" title="Create or join a team">${icon('plus')}</button>
@@ -234,49 +281,130 @@ function renderMembers() {
   const on = list.filter((u) => u.online).length;
   $('#memberHead').textContent = `Members · ${on} online`;
   el.innerHTML = list.map((u) => `
-    <a class="member ${u.online ? '' : 'offline'}" title="@${esc(u.handle)} · open profile" href="/${esc(u.handle)}" target="_blank">
+    <a class="member ${u.online ? '' : 'offline'}" title="@${esc(u.handle)}" href="/${esc(u.handle)}" target="_blank" data-uid="${u.id}">
       <span style="position:relative">${avatar(u)}<span class="presence ${u.online ? 'on' : ''}"></span></span>
       <div><div>${esc(u.name)}${u.id === S.me.id ? ' <span style="color:var(--label-3)">(you)</span>' : ''}</div>${u.status ? `<div class="st">${esc(u.status)}</div>` : ''}</div>
     </a>`).join('');
+  $$('.member[data-uid]', el).forEach((a) => a.onclick = (e) => { e.preventDefault(); personMenu(a, Number(a.dataset.uid)); });
+}
+
+function personMenu(anchor, uid) {
+  const u = user(uid);
+  const m = popMenu(anchor, `<div class="who">${avatar(u)}<div><b>${esc(u.name)}</b><small>@${esc(u.handle)}${u.status ? ' · ' + esc(u.status) : ''}</small></div></div><hr>
+    ${uid !== S.me.id ? `<div class="mi" data-a="dm">${icon('chat', 16)} Message</div>` : ''}
+    <div class="mi" data-a="profile">${icon('user', 16)} View profile</div>
+    ${uid !== S.me.id ? `<div class="mi" data-a="mention">${icon('at', 16)} Mention</div>` : ''}`);
+  m.onclick = (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    m.remove();
+    if (a === 'dm') openDM(uid);
+    if (a === 'profile') window.open(`/${u.handle}`, '_blank');
+    if (a === 'mention') { const i = $('#input'); i.value += `@${u.handle} `; i.focus(); }
+  };
+}
+
+// ---- direct messages
+function renderDMs() {
+  const el = $('#dms'); if (!el) return;
+  const list = [...S.dms].sort((a, b) => (b.last?.at || 0) - (a.last?.at || 0));
+  el.innerHTML = list.map((d) => {
+    const o = dmOthers(d), first = o[0] || S.me;
+    const online = o.some((u) => u.online);
+    const prev = d.last ? `${d.last.userId === S.me.id ? 'You: ' : ''}${d.last.body}` : 'Say hi 👋';
+    const inCall = (S.calls[d.id] || []).length;
+    return `<button class="dm ${d.id === S.channel && !FM.open ? 'active' : ''} ${d.unread ? 'unread' : ''}" data-dm="${d.id}">
+      <span class="dm-av">${o.length > 1 ? `<span class="stack2">${avatar(o[0])}${avatar(o[1])}</span>` : avatar(first)}${online ? '<span class="presence on"></span>' : ''}</span>
+      <span class="dm-txt"><b>${esc(dmName(d))}</b><span>${esc(prev.replace(/\s+/g, ' ').slice(0, 60))}</span></span>
+      ${inCall ? `<span class="live">${icon('volume', 13)}</span>` : d.unread ? `<span class="badge">${d.unread > 99 ? '99+' : d.unread}</span>` : ''}</button>`;
+  }).join('') || `<div class="side-empty">No DMs yet. Tap a member to message them.</div>`;
+  $$('.dm', el).forEach((b) => b.onclick = () => openChannel(Number(b.dataset.dm)));
+  updateTitle();
+}
+async function loadDMs() {
+  const r = await api('/api/dms').catch(() => null);
+  if (r) { S.dms = r.dms; renderDMs(); }
+}
+async function openDM(userId) {
+  const r = await api('/api/dms', { method: 'POST', body: { userId } }).catch((e) => { toast(e.message); return null; });
+  if (!r) return;
+  const i = S.dms.findIndex((d) => d.id === r.dm.id);
+  if (i >= 0) S.dms[i] = r.dm; else S.dms.unshift(r.dm);
+  renderDMs();
+  openChannel(r.dm.id);
+}
+let readTimer = null;
+function markRead(channelId) {
+  const d = S.dms.find((x) => x.id === channelId); if (!d) return;
+  d.unread = 0; renderDMs();
+  clearTimeout(readTimer);
+  readTimer = setTimeout(() => api(`/api/channels/${channelId}/read`, { method: 'POST', body: {} }).catch(() => {}), 400);
+}
+function sheetNewDM() {
+  const people = [...S.members.values()].filter((u) => u.id !== S.me.id);
+  sheet(`<h3>New message</h3><p class="sub">Message anyone in ${esc(teamOf(S.team)?.name || 'your team')}.</p>
+    <input class="input" id="pq" placeholder="Search people" autocomplete="off">
+    <div class="repo-pick" id="pl"></div>
+    <div class="row"><button type="button" class="btn btn-secondary" data-close>Close</button></div>`, (el) => {
+    const draw = () => {
+      const t = $('#pq', el).value.toLowerCase();
+      $('#pl', el).innerHTML = people.filter((u) => !t || u.name.toLowerCase().includes(t) || u.handle.includes(t))
+        .map((u) => `<button class="rp" data-u="${u.id}">${avatar(u)}<div><b>${esc(u.name)}</b><span>@${esc(u.handle)}${u.status ? ' · ' + esc(u.status) : ''}</span></div>${u.online ? '<small style="color:var(--green)">online</small>' : ''}</button>`).join('')
+        || `<div class="empty" style="padding:14px;color:var(--label-3)">${people.length ? 'Nobody matches.' : 'Invite people to your team first.'}</div>`;
+      $$('[data-u]', el).forEach((b) => b.onclick = () => { closeScrim(); openDM(Number(b.dataset.u)); });
+    };
+    $('#pq', el).oninput = draw; draw();
+  });
 }
 
 function renderHeader() {
   const c = channel(S.channel), el = $('#chHead'); if (!c || !el) return;
   const inCall = (S.calls[c.id] || []).length;
   const mine = Call.channelId === c.id;
+  const o = c.dm ? dmOthers(S.dms.find((d) => d.id === c.id)) : [];
   el.innerHTML = `
-    <button class="icon-btn menu-toggle" id="navToggle">${icon('menu')}</button>
-    <h1><span class="hash">#</span>${esc(c.name)}</h1>
+    <button class="icon-btn menu-toggle" id="navToggle" title="Menu">${icon('menu')}</button>
+    ${c.dm
+      ? `<span class="head-av">${avatar(o[0] || S.me)}${o.some((u) => u.online) ? '<span class="presence on"></span>' : ''}</span><h1>${esc(c.name)}</h1>`
+      : `<h1><span class="hash">#</span>${esc(c.name)}</h1>`}
     <div class="topic">${esc(c.topic || '')}</div>
     <div class="tools">
-      <button class="btn ${mine ? 'btn-secondary' : 'btn-secondary'} join-call ${inCall && !mine ? 'live' : ''}" id="callBtn">
-        ${icon(mine ? 'hangup' : 'phone', 15)} ${mine ? 'Leave' : inCall ? `Join · ${inCall}` : 'Call'}</button>
+      ${mine ? `<div class="seg view-seg"><button class="${S.view === 'chat' ? 'on' : ''}" data-view="chat">${icon('chat', 14)}<span>Chat</span></button><button class="${S.view === 'call' ? 'on' : ''}" data-view="call">${icon('video', 14)}<span>Call</span></button></div>` : ''}
+      <button class="btn btn-secondary join-call ${inCall && !mine ? 'live' : ''} ${mine ? 'leave' : ''}" id="callBtn">
+        ${icon(mine ? 'hangup' : 'phone', 15)}<span>${mine ? 'Leave' : inCall ? `Join · ${inCall}` : 'Call'}</span></button>
       <button class="icon-btn ${S.inspector ? 'on' : ''}" id="inspBtn" title="Details">${icon('sidebar')}</button>
     </div>`;
   $('#callBtn').onclick = () => (mine ? Call.leave() : Call.join(c.id));
   $('#inspBtn').onclick = () => setInspector(!S.inspector);
   $('#navToggle').onclick = () => $('#app').classList.toggle('nav-open');
-  $('#input').placeholder = `Message #${c.name}`;
+  $$('[data-view]', el).forEach((b) => b.onclick = () => { S.view = b.dataset.view; renderHeader(); renderCallView(); });
+  $('#input').placeholder = c.dm ? `Message ${c.name}` : `Message #${c.name}`;
 }
 
 function setInspector(open) {
   S.inspector = open; store.set('inspector', open);
   $('#app').classList.toggle('inspector-open', open);
   renderHeader();
+  if (open) renderInspector();
 }
 
 function renderCallPill() {
   const el = $('#callPill'); if (!el) return;
   if (!Call.channelId || !channel(Call.channelId)) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="call-pill" id="cp">${icon('volume', 15)} #${esc(channel(Call.channelId).name)}<span id="callTimer">${clock((Date.now() - Call.startedAt) / 1000)}</span></div>`;
-  $('#cp').onclick = () => openChannel(Call.channelId);
+  const c = channel(Call.channelId);
+  el.innerHTML = `<div class="call-pill" id="cp">${icon('volume', 15)} <span class="cp-name">${c.dm ? '' : '#'}${esc(c.name)}</span><span id="callTimer">${clock((Date.now() - Call.startedAt) / 1000)}</span>
+    <button class="cp-btn" id="cpMute" title="${Call.muted ? 'Unmute' : 'Mute'}">${icon(Call.muted ? 'micOff' : 'mic', 15)}</button>
+    <button class="cp-btn red" id="cpLeave" title="Leave">${icon('hangup', 15)}</button></div>`;
+  $('#cp').onclick = (e) => { if (e.target.closest('.cp-btn')) return; S.view = 'call'; openChannel(Call.channelId); };
+  $('#cpMute').onclick = () => Call.toggleMute();
+  $('#cpLeave').onclick = () => Call.leave();
 }
 setInterval(() => { const t = $('#callTimer'); if (t && Call.channelId) t.textContent = clock((Date.now() - Call.startedAt) / 1000); }, 1000);
 
 function updateTitle() {
   let n = 0; for (const v of S.unread.values()) n += v;
   for (const v of S.teamUnread.values()) n += v;
-  document.title = n ? `(${n}) Frequency` : 'Frequency';
+  for (const d of S.dms) n += d.unread || 0;
+  document.title = n ? `(${n}) Hack Yap` : 'Hack Yap';
 }
 
 // ====================================================================== teams + channels
@@ -302,10 +430,13 @@ async function openTeam(id, refresh = false) {
 async function openChannel(id) {
   if (!channel(id)) return;
   FM.hide();
-  S.channel = id; store.set('ch.' + S.team, id);
+  const c = channel(id);
+  if (S.channel !== id && Call.channelId !== id) S.view = 'chat';
+  S.channel = id;
+  if (!c.dm) store.set('ch.' + S.team, id); else markRead(id);
   S.unread.delete(id); S.mentions.delete(id);
   $('#app').classList.remove('nav-open');
-  renderChannels(); renderHeader(); renderTyping(); renderCallPill();
+  renderChannels(); renderDMs(); renderHeader(); renderTyping(); renderCallPill(); renderCallView();
   if (!S.messages.has(id)) {
     $('#feed').innerHTML = '';
     const r = await api(`/api/channels/${id}/messages`).catch(() => ({ messages: [] }));
@@ -316,7 +447,7 @@ async function openChannel(id) {
   renderFeed();
   scrollBottom(true);
   renderInspector();
-  $('#input').focus();
+  if (window.matchMedia('(hover: hover)').matches) $('#input').focus();
 }
 
 // ====================================================================== markdown
@@ -377,11 +508,39 @@ function messageHTML(m, prev) {
     ${first ? avatar(u) : `<div class="gutter">${timeOf(m.at)}</div>`}
     <div>
       ${first ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
-      <div class="body">${body}</div>${yt}${repos}
+      ${m.body ? `<div class="body">${body}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
       ${reacts ? `<div class="reactions">${reacts}</div>` : ''}
     </div>
     ${m.pending ? '' : `<div class="msg-tools">${['👍', '🔥', '😂', '👀', '✅', '🚀'].map((e) => `<button data-react="${e}" title="React">${e}</button>`).join('')}<button data-copytext title="Copy text">${icon('copy', 14)}</button></div>`}
   </div>`;
+}
+
+// ---- attachments
+const fmtSize = (b) => b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`;
+function filesHTML(files) {
+  if (!files || !files.length) return '';
+  const imgs = files.filter((f) => /^image\/(png|jpeg|gif|webp|avif)$/.test(f.mime));
+  const vids = files.filter((f) => /^video\//.test(f.mime));
+  const auds = files.filter((f) => /^audio\//.test(f.mime));
+  const rest = files.filter((f) => !imgs.includes(f) && !vids.includes(f) && !auds.includes(f));
+  let h = '';
+  if (imgs.length) h += `<div class="att-grid n${Math.min(imgs.length, 4)}">${imgs.map((f) => {
+    const ar = f.w && f.h ? `aspect-ratio:${f.w}/${f.h};` : '';
+    return `<button class="att-img" data-lightbox="${esc(f.url)}" style="${imgs.length === 1 ? ar : ''}" title="${esc(f.name)}"><img src="${esc(f.url)}" alt="${esc(f.name)}" loading="lazy"></button>`;
+  }).join('')}</div>`;
+  h += vids.map((f) => `<video class="att-video" src="${esc(f.url)}" controls preload="metadata" playsinline></video>`).join('');
+  h += auds.map((f) => `<div class="att-file"><span class="att-ic">${icon('music', 16)}</span><div><b>${esc(f.name)}</b><audio src="${esc(f.url)}" controls preload="none"></audio></div></div>`).join('');
+  h += rest.map((f) => {
+    const ext = (f.name.match(/\.([a-z0-9]{1,6})$/i) || [, 'file'])[1].toUpperCase();
+    return `<a class="att-file" href="${esc(f.url)}" download="${esc(f.name)}"><span class="att-ic ext">${esc(ext)}</span><div><b>${esc(f.name)}</b><span>${fmtSize(f.size)}</span></div>${icon('download', 16)}</a>`;
+  }).join('');
+  return `<div class="atts">${h}</div>`;
+}
+function openLightbox(url) {
+  const s = $('#scrim');
+  s.innerHTML = `<div class="lightbox"><img src="${esc(url)}" alt=""><div class="lb-bar"><a class="btn btn-secondary" href="${esc(url)}" target="_blank" rel="noopener">Open original</a><button class="btn btn-secondary" data-close>Close</button></div></div>`;
+  s.classList.add('show', 'dark');
+  $$('[data-close]', s).forEach((b) => b.onclick = () => { s.classList.remove('dark'); closeScrim(); });
 }
 
 // ---- GitHub repo cards
@@ -424,7 +583,11 @@ function renderFeed({ keep = false } = {}) {
   const prevH = feed.scrollHeight, prevTop = feed.scrollTop;
   let html = '';
   if (!S.hasMore.get(S.channel)) {
-    html += `<div class="feed-start"><div class="big">#</div><h3>Welcome to #${esc(c.name)}</h3><p>${esc(c.topic || 'This is the very beginning of the channel.')}</p></div>`;
+    if (c.dm) {
+      const o = dmOthers(S.dms.find((d) => d.id === c.id));
+      html += `<div class="feed-start dm-start">${o.slice(0, 3).map((u) => avatar(u, 'xl')).join('')}<h3>${esc(c.name)}</h3>
+        <p>This is the start of your conversation${o.length === 1 ? ` with <b>@${esc(o[0].handle)}</b>` : ''}. Only the people here can see it.</p></div>`;
+    } else html += `<div class="feed-start"><div class="big">#</div><h3>Welcome to #${esc(c.name)}</h3><p>${esc(c.topic || 'This is the very beginning of the channel.')}</p></div>`;
   }
   let prev = null;
   for (const m of list) {
@@ -445,6 +608,8 @@ $('#app').addEventListener('click', (e) => {
   if (cp) { navigator.clipboard.writeText(cp.closest('.code').querySelector('code').innerText); cp.innerHTML = `${icon('check', 13)} Copied`; setTimeout(() => cp.innerHTML = `${icon('copy', 13)} Copy`, 1400); return; }
   const ct = e.target.closest('[data-copytext]');
   if (ct) { const id = Number(ct.closest('.msg').dataset.id); const m = (S.messages.get(S.channel) || []).find((x) => x.id === id); if (m) { navigator.clipboard.writeText(m.body); toast('Copied'); } return; }
+  const lb = e.target.closest('[data-lightbox]');
+  if (lb) { openLightbox(lb.dataset.lightbox); return; }
   const yt = e.target.closest('[data-yt]');
   if (yt) { FM.playQuery(`https://youtu.be/${yt.dataset.yt}`); return; }
 });
@@ -476,9 +641,21 @@ async function onFeedScroll() {
 
 function onMessage(m) {
   const msg = m.message;
-  if (m.teamId !== S.team) {
+  const isDM = !!m.dm;
+  if (!isDM && m.teamId !== S.team) {
     if (msg.userId !== S.me.id) { S.teamUnread.set(m.teamId, (S.teamUnread.get(m.teamId) || 0) + 1); renderRail(); updateTitle(); }
     return;
+  }
+  const here = msg.channelId === S.channel && !FM.open;
+  if (isDM) {
+    const d = S.dms.find((x) => x.id === msg.channelId);
+    if (!d) loadDMs();
+    else {
+      d.last = { body: msg.body || (msg.files?.length ? '📎 Attachment' : ''), userId: msg.userId, at: msg.at };
+      if (msg.userId !== S.me.id) { if (here && !document.hidden) markRead(d.id); else d.unread = (d.unread || 0) + 1; }
+      renderDMs();
+    }
+    if (msg.userId !== S.me.id && (document.hidden || !here)) notify(`${user(msg.userId).name}`, msg.body || '📎 Attachment', msg.channelId);
   }
   const list = S.messages.get(msg.channelId);
   if (list) {
@@ -492,14 +669,27 @@ function onMessage(m) {
     renderFeed({ keep: true });
     if (atBottom || msg.userId === S.me.id) scrollBottom(true);
     else $('#jump').classList.add('show');
-    if (document.hidden && msg.userId !== S.me.id) { S.unread.set(msg.channelId, (S.unread.get(msg.channelId) || 0) + 1); updateTitle(); }
-  } else if (msg.userId !== S.me.id) {
+    if (!isDM && document.hidden && msg.userId !== S.me.id) { S.unread.set(msg.channelId, (S.unread.get(msg.channelId) || 0) + 1); updateTitle(); }
+  } else if (!isDM && msg.userId !== S.me.id) {
     S.unread.set(msg.channelId, (S.unread.get(msg.channelId) || 0) + 1);
-    if (mentionsMe(msg.body)) S.mentions.set(msg.channelId, (S.mentions.get(msg.channelId) || 0) + 1);
+    if (mentionsMe(msg.body)) { S.mentions.set(msg.channelId, (S.mentions.get(msg.channelId) || 0) + 1); notify(`${user(msg.userId).name} in #${channel(msg.channelId)?.name}`, msg.body, msg.channelId); }
     renderChannels();
   }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.channel) { S.unread.delete(S.channel); updateTitle(); } });
+/** Desktop notification for DMs and mentions (only if the user allowed them). */
+function notify(title, body, channelId) {
+  if (!('Notification' in window) || Notification.permission !== 'granted') return;
+  try {
+    const n = new Notification(title, { body: String(body).slice(0, 140), icon: '/favicon.svg', tag: `ch${channelId}` });
+    n.onclick = () => { window.focus(); openChannel(channelId); n.close(); };
+  } catch {}
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden || !S.channel) return;
+  S.unread.delete(S.channel);
+  if (channel(S.channel)?.dm) markRead(S.channel);
+  updateTitle();
+});
 
 // ====================================================================== typing
 function onTyping(m) {
@@ -524,13 +714,33 @@ const COMMANDS = [
   { cmd: '/call', arg: '', desc: 'Join this channel’s call' },
   { cmd: '/status', arg: '<text>', desc: 'Set your status' },
   { cmd: '/shrug', arg: '[text]', desc: '¯\\_(ツ)_/¯' },
-  { cmd: '/theme', arg: 'light | dark | system', desc: 'Change appearance' },
+  { cmd: '/dm', arg: '@handle', desc: 'Message someone directly' },
 ];
 let slashIdx = 0;
 function bindComposer() {
   const input = $('#input'), sendBtn = $('#send');
   let lastTyping = 0;
-  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(260, input.scrollHeight) + 'px'; sendBtn.classList.toggle('ready', !!input.value.trim()); };
+  const grow = () => { input.style.height = 'auto'; input.style.height = Math.min(260, input.scrollHeight) + 'px'; sendBtn.classList.toggle('ready', !!input.value.trim() || Pending.some((p) => p.upload)); };
+  Tray.onChange = grow;
+  $('#attachBtn').onclick = () => $('#fileInput').click();
+  $('#fileInput').onchange = (e) => { Tray.add([...e.target.files]); e.target.value = ''; input.focus(); };
+  input.addEventListener('paste', (e) => {
+    const files = [...(e.clipboardData?.files || [])];
+    if (!files.length) return;
+    e.preventDefault();
+    Tray.add(files.map((f) => (f.name === 'image.png' || !f.name) && /^image\//.test(f.type)
+      ? new File([f], `Screenshot ${new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }).replace(/[/:]/g, '-')}.png`, { type: f.type }) : f));
+  });
+  const main = $('.main'), drop = $('#drop');
+  let dragDepth = 0;
+  main.addEventListener('dragenter', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; drop.classList.add('show'); } });
+  main.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; drop.classList.remove('show'); } });
+  main.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  main.addEventListener('drop', (e) => {
+    if (!e.dataTransfer?.files?.length) return;
+    e.preventDefault(); dragDepth = 0; drop.classList.remove('show');
+    Tray.add([...e.dataTransfer.files]);
+  });
   input.addEventListener('input', () => {
     grow(); renderSlash();
     if (input.value.trim() && !input.value.startsWith('/') && Date.now() - lastTyping > 2500) { lastTyping = Date.now(); send({ t: 'typing', channelId: S.channel }); }
@@ -555,13 +765,16 @@ function bindComposer() {
 
   function submit() {
     const text = input.value.trim();
-    if (!text) return;
-    if (text.startsWith('/') && runCommand(text)) { input.value = ''; grow(); renderSlash(); return; }
+    if (Pending.some((p) => !p.upload && !p.error)) { toast('Still uploading…'); return; }
+    const ready = Pending.filter((p) => p.upload);
+    if (!text && !ready.length) return;
+    if (text.startsWith('/') && !ready.length && runCommand(text)) { input.value = ''; grow(); renderSlash(); return; }
     const nonce = Math.random().toString(36).slice(2);
-    if (!send({ t: 'msg', channelId: S.channel, body: text, nonce })) return;
+    if (!send({ t: 'msg', channelId: S.channel, body: text, files: ready.map((p) => p.upload.id), nonce })) return;
     const list = S.messages.get(S.channel) || [];
-    list.push({ id: -Date.now(), nonce, channelId: S.channel, userId: S.me.id, body: text, at: serverNow(), reactions: {}, pending: true });
+    list.push({ id: -Date.now(), nonce, channelId: S.channel, userId: S.me.id, body: text, files: ready.map((p) => p.upload), at: serverNow(), reactions: {}, pending: true });
     S.messages.set(S.channel, list);
+    Tray.clear();
     input.value = ''; grow(); renderFeed(); scrollBottom(true);
   }
   function insertAtCursor(before, after = '') {
@@ -571,6 +784,61 @@ function bindComposer() {
     input.focus(); grow();
   }
 }
+// ---- upload tray (attachments waiting to be sent)
+const Pending = [];
+function uploadBlob(blob, name, { onProgress, w = 0, h = 0 } = {}) {
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', '/api/upload');
+    x.setRequestHeader('Content-Type', blob.type || 'application/octet-stream');
+    x.setRequestHeader('X-Filename', encodeURIComponent(name));
+    if (w && h) { x.setRequestHeader('X-Width', String(w)); x.setRequestHeader('X-Height', String(h)); }
+    x.upload.onprogress = (e) => e.lengthComputable && onProgress?.(e.loaded / e.total);
+    x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} x.status === 200 ? resolve(j) : reject(new Error(j.error || 'Upload failed')); };
+    x.onerror = () => reject(new Error('Upload failed'));
+    x.send(blob);
+  });
+}
+const Tray = {
+  onChange: null,
+  add(files) {
+    for (const f of files.slice(0, 10 - Pending.length)) {
+      if (f.size > 25 * 1048576) { toast(`${f.name} is over 25 MB`); continue; }
+      const p = { key: Math.random().toString(36).slice(2), file: f, progress: 0, upload: null, error: null,
+        preview: /^(image|video)\//.test(f.type) ? URL.createObjectURL(f) : null };
+      Pending.push(p);
+      this.start(p);
+    }
+    if (files.length + Pending.length > 10) toast('Up to 10 files per message');
+    this.render();
+  },
+  async start(p) {
+    let w = 0, h = 0;
+    if (/^image\//.test(p.file.type)) { try { const bmp = await createImageBitmap(p.file); w = bmp.width; h = bmp.height; bmp.close?.(); } catch {} }
+    try {
+      p.upload = await uploadBlob(p.file, p.file.name || 'file', { w, h, onProgress: (v) => { p.progress = v; this.paint(p); } });
+    } catch (e) { p.error = e.message; toast(`${p.file.name}: ${e.message}`); }
+    this.render();
+  },
+  remove(key) {
+    const i = Pending.findIndex((p) => p.key === key);
+    if (i >= 0) { if (Pending[i].preview) URL.revokeObjectURL(Pending[i].preview); Pending.splice(i, 1); }
+    this.render();
+  },
+  clear() { for (const p of Pending) if (p.preview) URL.revokeObjectURL(p.preview); Pending.length = 0; this.render(); },
+  paint(p) { const bar = $(`[data-tray="${p.key}"] .tp-bar i`); if (bar) bar.style.width = `${Math.round(p.progress * 100)}%`; },
+  render() {
+    const el = $('#tray'); if (!el) return;
+    el.classList.toggle('show', Pending.length > 0);
+    el.innerHTML = Pending.map((p) => `<div class="tp ${p.upload ? 'done' : ''} ${p.error ? 'err' : ''}" data-tray="${p.key}">
+      ${p.preview && /^image/.test(p.file.type) ? `<img src="${p.preview}" alt="">` : p.preview ? `<video src="${p.preview}" muted></video>` : `<span class="tp-ic">${icon('file', 18)}</span>`}
+      <div class="tp-meta"><b>${esc(p.file.name)}</b><span>${p.error ? esc(p.error) : p.upload ? fmtSize(p.file.size) : 'Uploading…'}</span>${!p.upload && !p.error ? `<span class="tp-bar"><i style="width:${Math.round(p.progress * 100)}%"></i></span>` : ''}</div>
+      <button class="tp-x" data-rm="${p.key}" title="Remove">${icon('x', 12)}</button></div>`).join('');
+    $$('[data-rm]', el).forEach((b) => b.onclick = () => this.remove(b.dataset.rm));
+    this.onChange?.();
+  },
+};
+
 function renderSlash() {
   const input = $('#input'), el = $('#slash');
   const v = input.value;
@@ -589,7 +857,12 @@ function runCommand(text) {
     case '/music': if (!arg) { FM.show('search'); return true; } FM.playQuery(arg); return true;
     case '/call': Call.join(S.channel); return true;
     case '/status': setStatus(arg); return true;
-    case '/theme': setTheme(['light', 'dark'].includes(arg) ? arg : null); return true;
+    case '/dm': {
+      const h = arg.replace(/^@/, '').toLowerCase();
+      const u = [...S.members.values()].find((x) => x.handle === h);
+      if (!u) toast(h ? `No one called @${h} in this team` : 'Who? Try /dm @handle'); else openDM(u.id);
+      return true;
+    }
     case '/shrug': send({ t: 'msg', channelId: S.channel, body: `${arg ? arg + ' ' : ''}¯\\\\_(ツ)\\_/¯`, nonce: 'x' + Date.now() }); return true;
   }
   return false;
@@ -598,53 +871,53 @@ async function setStatus(text) {
   await api('/api/me', { method: 'PATCH', body: { status: text } }).catch((e) => toast(e.message));
   toast(text ? `Status set: ${text}` : 'Status cleared');
 }
-function setTheme(t) {
-  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
-  store.set('theme', t); try { if (t) localStorage.setItem('freq.theme', t); else localStorage.removeItem('freq.theme'); } catch {}
-  toast(`Appearance: ${t ? t[0].toUpperCase() + t.slice(1) : 'System'}`);
-}
-
 // ====================================================================== inspector
 function renderInspector() {
   const el = $('#inspector'); if (!el || !S.channel) return;
-  const c = channel(S.channel);
+  const c = channel(S.channel); if (!c) return;
   const callMembers = S.calls[c.id] || [];
   const mine = Call.channelId === c.id;
 
-  let call = `<div class="card"><h4>${callMembers.length ? '<span class="live-dot"></span>' : ''}Voice · #${esc(c.name)}</h4>`;
+  let call = `<div class="card"><h4>${callMembers.length ? '<span class="live-dot"></span>' : ''}${c.dm ? 'Call' : `Voice · #${esc(c.name)}`}</h4>`;
   if (callMembers.length) {
     call += `<div class="participants">${callMembers.map((p) => {
       const u = user(p.userId);
-      return `<div class="pt" data-cid="${p.cid}"><div class="flags">${p.muted ? icon('micOff', 13) : ''}${p.sharing ? `<span style="color:var(--blue)">${icon('screen', 13)}</span>` : ''}</div>${avatar(u)}<div class="name">${esc(u.name.split(' ')[0])}</div></div>`;
+      return `<div class="pt" data-cid="${p.cid}"><div class="flags">${p.muted ? icon('micOff', 13) : ''}${p.cam ? `<span style="color:var(--green)">${icon('video', 13)}</span>` : ''}${p.sharing ? `<span style="color:var(--blue)">${icon('screen', 13)}</span>` : ''}</div>${avatar(u)}<div class="name">${esc(u.name.split(' ')[0])}</div></div>`;
     }).join('')}</div>`;
-  } else call += `<div class="empty">No one’s here yet. Start a call and your team can drop in.</div>`;
-  const shares = mine ? Call.videos() : [];
-  call += shares.map((s) => `<div class="screen-thumb" data-stage="${s.key}"><video autoplay playsinline muted data-vid="${s.key}"></video><span>${esc(s.label)}</span>
-    <button class="pip-btn" data-pip="${s.key}" title="Pop out (picture-in-picture)">${icon('pip', 14)} PiP</button></div>`).join('');
+  } else call += `<div class="empty">${c.dm ? 'Start a call: voice, camera and screen share.' : 'No one’s here yet. Start a call and your team can drop in.'}</div>`;
   call += mine
     ? `<div class="call-ctl">
         <button class="cbtn ${Call.muted ? 'on' : ''}" id="cMute" title="${Call.muted ? 'Unmute' : 'Mute'}">${icon(Call.muted ? 'micOff' : 'mic')}</button>
+        <button class="cbtn ${Call.cam ? 'on' : ''}" id="cCam" title="Camera">${icon(Call.cam ? 'video' : 'videoOff')}</button>
         <button class="cbtn ${Call.sharing ? 'on' : ''}" id="cShare" title="Share screen">${icon('screen')}</button>
-        <button class="cbtn red" id="cLeave" title="Leave">${icon('hangup')}</button></div>`
+        <button class="cbtn red" id="cLeave" title="Leave">${icon('hangup')}</button></div>
+        <button class="btn btn-secondary open-call" id="cOpen">${icon('maximize', 14)} Open call view</button>`
     : `<div class="call-ctl"><button class="cbtn green" id="cJoin">${icon('phone', 16)} ${callMembers.length ? 'Join call' : 'Start call'}</button></div>`;
   call += '</div>';
 
   const music = FM.channelCardHTML(c);
 
-  const online = [...S.members.values()].filter((u) => u.online);
-  const people = `<div class="card"><h4>${icon('people', 12)} Online · ${online.length}</h4>${online.map((u) =>
-    `<div class="member">${avatar(u)}<div><div>${esc(u.name)}</div><div class="st">${esc(u.status || '@' + u.handle)}</div></div></div>`).join('') || '<div class="empty">Just you for now.</div>'}</div>`;
+  let people;
+  if (c.dm) {
+    const o = dmOthers(S.dms.find((d) => d.id === c.id));
+    people = o.map((u) => `<div class="card person-card">${avatar(u, 'xl')}<b>${esc(u.name)}</b><span class="h">@${esc(u.handle)}</span>
+      ${u.status ? `<span class="st">${esc(u.status)}</span>` : ''}<span class="on-state ${u.online ? 'on' : ''}">${u.online ? 'Online' : 'Offline'}</span>
+      <a class="btn btn-secondary" href="/${esc(u.handle)}" target="_blank">${icon('user', 14)} View profile</a></div>`).join('');
+  } else {
+    const online = [...S.members.values()].filter((u) => u.online);
+    people = `<div class="card"><h4>${icon('people', 12)} Online · ${online.length}</h4>${online.map((u) =>
+      `<div class="member" data-uid="${u.id}">${avatar(u)}<div><div>${esc(u.name)}</div><div class="st">${esc(u.status || '@' + u.handle)}</div></div></div>`).join('') || '<div class="empty">Just you for now.</div>'}</div>`;
+  }
 
   el.innerHTML = call + music + people;
 
-  // wire up
   $('#cJoin') && ($('#cJoin').onclick = () => Call.join(c.id));
   $('#cMute') && ($('#cMute').onclick = () => Call.toggleMute());
+  $('#cCam') && ($('#cCam').onclick = () => Call.toggleCam());
   $('#cShare') && ($('#cShare').onclick = () => (Call.sharing ? Call.stopShare() : Call.share()));
   $('#cLeave') && ($('#cLeave').onclick = () => Call.leave());
-  $$('video[data-vid]', el).forEach((v) => { v.srcObject = Call.streamFor(v.dataset.vid); });
-  $$('[data-stage]', el).forEach((d) => d.onclick = (e) => { if (!e.target.closest('[data-pip]')) openStage(d.dataset.stage); });
-  $$('[data-pip]', el).forEach((b) => b.onclick = () => popOut(b.closest('.screen-thumb').querySelector('video')));
+  $('#cOpen') && ($('#cOpen').onclick = () => { S.view = 'call'; renderHeader(); renderCallView(); if (window.innerWidth < 1100) setInspector(false); });
+  $$('.member[data-uid]', el).forEach((a) => a.onclick = () => personMenu(a, Number(a.dataset.uid)));
   FM.wireChannelCard();
   Call.paintSpeaking();
 }
@@ -669,35 +942,39 @@ $('#stageClose').onclick = () => { $('#stage').classList.remove('show'); $('#sta
 // ====================================================================== calls (WebRTC mesh, perfect negotiation)
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const Call = {
-  channelId: null, local: null, screen: null, peers: new Map(), muted: false, sharing: false, startedAt: 0,
+  channelId: null, local: null, cam: null, screen: null, peers: new Map(), startedAt: 0,
+  muted: false, deaf: false, sharing: false, focus: null,
+  dev: store.get('devices', { mic: '', cam: '', out: '' }),
   ctx: null, meters: new Map(), speaking: new Set(),
 
+  audioConstraints() { return { echoCancellation: true, noiseSuppression: true, autoGainControl: true, ...(this.dev.mic ? { deviceId: { exact: this.dev.mic } } : {}) }; },
+
   async join(channelId) {
-    if (this.channelId === channelId) return;
+    if (this.channelId === channelId) { S.view = 'call'; renderHeader(); renderCallView(); return; }
     if (this.channelId) this.leave();
-    try {
-      this.local = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false });
-    } catch {
-      toast('Microphone blocked. Allow it in your browser to join calls.'); return;
-    }
+    try { this.local = await navigator.mediaDevices.getUserMedia({ audio: this.audioConstraints(), video: false }); }
+    catch { try { this.local = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Microphone blocked. Allow it in your browser to join calls.'); return; } }
     this.ctx = this.ctx || new AudioContext();
     this.ctx.resume?.();
-    this.channelId = channelId; this.muted = false; this.sharing = false; this.startedAt = Date.now();
+    this.channelId = channelId; this.muted = false; this.deaf = false; this.sharing = false; this.startedAt = Date.now(); this.focus = null;
     this.meter('me', this.local);
     send({ t: 'call.join', channelId, muted: false });
-    if (!S.inspector) setInspector(true);
-    renderHeader(); renderInspector(); renderCallPill();
+    S.view = 'call';
+    if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
+    if (S.channel !== channelId) openChannel(channelId);
+    renderHeader(); renderInspector(); renderCallPill(); renderCallView();
   },
 
   leave(silent) {
     if (!this.channelId) return;
     if (!silent) send({ t: 'call.leave' });
-    for (const cid of [...this.peers.keys()]) this.drop(cid);
-    this.local?.getTracks().forEach((t) => t.stop());
-    this.screen?.getTracks().forEach((t) => t.stop());
-    this.local = this.screen = null; this.channelId = null; this.sharing = false;
+    for (const cid of [...this.peers.keys()]) this.drop(cid, true);
+    for (const s of [this.local, this.cam, this.screen]) s?.getTracks().forEach((t) => t.stop());
+    this.local = this.cam = this.screen = null; this.channelId = null; this.sharing = false; this.deaf = false;
     this.meters.clear(); this.speaking.clear();
-    renderHeader(); renderInspector(); renderCallPill();
+    S.view = 'chat';
+    this.closePip();
+    renderHeader(); renderInspector(); renderCallPill(); renderCallView();
   },
 
   onPeers(peers) { for (const cid of peers) this.peer(cid); },
@@ -705,9 +982,10 @@ const Call = {
   peer(cid) {
     if (this.peers.has(cid)) return this.peers.get(cid);
     const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { pc, polite: Number(S.cid) < Number(cid), makingOffer: false, ignoreOffer: false, audio: null, video: null, screenSender: null };
+    const p = { pc, polite: Number(S.cid) < Number(cid), makingOffer: false, ignoreOffer: false, audio: null, streams: new Map(), camSender: null, screenSender: null };
     this.peers.set(cid, p);
     this.local?.getTracks().forEach((t) => pc.addTrack(t, this.local));
+    if (this.cam) p.camSender = pc.addTrack(this.cam.getVideoTracks()[0], this.cam);
     if (this.screen) p.screenSender = pc.addTrack(this.screen.getVideoTracks()[0], this.screen);
 
     pc.onnegotiationneeded = async () => {
@@ -720,14 +998,14 @@ const Call = {
       const stream = streams[0] || new MediaStream([track]);
       if (track.kind === 'audio') {
         if (!p.audio) { p.audio = document.createElement('audio'); p.audio.autoplay = true; $('#audio').appendChild(p.audio); }
-        p.audio.srcObject = stream;
+        p.audio.srcObject = stream; p.audio.muted = this.deaf;
+        if (this.dev.out && p.audio.setSinkId) p.audio.setSinkId(this.dev.out).catch(() => {});
         this.meter(cid, stream);
       } else {
-        p.video = new MediaStream([track]);
-        const clear = () => { if (p.video && p.video.getVideoTracks()[0] === track) { p.video = null; renderInspector(); } };
-        track.onended = clear;
-        stream.onremovetrack = clear;
-        renderInspector();
+        p.streams.set(stream.id, stream);
+        const clear = () => { if (!stream.getVideoTracks().some((t) => t.readyState === 'live')) { p.streams.delete(stream.id); refreshCall(); } };
+        track.onended = clear; stream.onremovetrack = clear;
+        refreshCall();
       }
     };
     return p;
@@ -752,29 +1030,56 @@ const Call = {
 
   signal(to, data) { send({ t: 'call.signal', to, data: JSON.parse(JSON.stringify(data)) }); },
 
-  drop(cid) {
+  drop(cid, quiet) {
     const p = this.peers.get(cid); if (!p) return;
     p.pc.close(); p.audio?.remove();
     this.peers.delete(cid); this.meters.delete(cid); this.speaking.delete(cid);
-    renderInspector();
+    if (!quiet) refreshCall();
   },
 
   toggleMute() {
+    if (this.deaf && this.muted) { this.toggleDeaf(); return; }
     this.muted = !this.muted;
     this.local?.getAudioTracks().forEach((t) => (t.enabled = !this.muted));
     send({ t: 'call.update', muted: this.muted });
-    renderInspector();
+    refreshCall();
+  },
+  toggleDeaf() {
+    this.deaf = !this.deaf;
+    for (const p of this.peers.values()) if (p.audio) p.audio.muted = this.deaf;
+    if (this.deaf !== this.muted) { this.muted = this.deaf; this.local?.getAudioTracks().forEach((t) => (t.enabled = !this.muted)); send({ t: 'call.update', muted: this.muted }); }
+    toast(this.deaf ? 'Deafened: you can’t hear or be heard' : 'Undeafened');
+    refreshCall();
+  },
+
+  async toggleCam() {
+    if (this.cam) {
+      for (const p of this.peers.values()) if (p.camSender) { try { p.pc.removeTrack(p.camSender); } catch {} p.camSender = null; }
+      this.cam.getTracks().forEach((t) => t.stop()); this.cam = null;
+      send({ t: 'call.update', cam: false, camStream: '' });
+      return refreshCall();
+    }
+    try {
+      this.cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, ...(this.dev.cam ? { deviceId: { exact: this.dev.cam } } : {}) } });
+    } catch { toast('Camera blocked or not found'); return; }
+    const track = this.cam.getVideoTracks()[0];
+    track.onended = () => { if (this.cam) this.toggleCam(); };
+    for (const p of this.peers.values()) p.camSender = p.pc.addTrack(track, this.cam);
+    send({ t: 'call.update', cam: true, camStream: this.cam.id });
+    refreshCall();
   },
 
   async share() {
-    try { this.screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 15 }, audio: false }); }
+    try { this.screen = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: { ideal: 30 }, width: { ideal: 1920 } }, audio: false }); }
     catch { return; }
     const track = this.screen.getVideoTracks()[0];
+    track.contentHint = 'detail';
     track.onended = () => this.stopShare();
     for (const p of this.peers.values()) p.screenSender = p.pc.addTrack(track, this.screen);
-    this.sharing = true;
-    send({ t: 'call.update', sharing: true });
-    renderInspector();
+    this.sharing = true; this.focus = 'screen:' + S.cid;
+    send({ t: 'call.update', sharing: true, screenStream: this.screen.id });
+    S.view = 'call';
+    refreshCall(); renderHeader();
   },
 
   stopShare() {
@@ -782,20 +1087,51 @@ const Call = {
     for (const p of this.peers.values()) { if (p.screenSender) { try { p.pc.removeTrack(p.screenSender); } catch {} p.screenSender = null; } }
     this.screen.getTracks().forEach((t) => t.stop());
     this.screen = null; this.sharing = false;
-    send({ t: 'call.update', sharing: false });
-    renderInspector();
+    send({ t: 'call.update', sharing: false, screenStream: '' });
+    refreshCall();
   },
 
-  videos() {
+  /** Swap microphone / camera without dropping the call. */
+  async setDevice(kind, deviceId) {
+    this.dev[kind] = deviceId; store.set('devices', this.dev);
+    if (kind === 'out') { for (const p of this.peers.values()) p.audio?.setSinkId?.(deviceId).catch(() => {}); return; }
+    if (kind === 'mic' && this.local) {
+      const fresh = await navigator.mediaDevices.getUserMedia({ audio: this.audioConstraints() }).catch(() => null);
+      if (!fresh) return toast('Couldn’t switch microphone');
+      const t = fresh.getAudioTracks()[0]; t.enabled = !this.muted;
+      for (const p of this.peers.values()) { const snd = p.pc.getSenders().find((x) => x.track?.kind === 'audio'); if (snd) await snd.replaceTrack(t); }
+      this.local.getTracks().forEach((x) => x.stop());
+      this.local = fresh; this.meters.delete('me'); this.meter('me', fresh);
+    }
+    if (kind === 'cam' && this.cam) {
+      const fresh = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } } }).catch(() => null);
+      if (!fresh) return toast('Couldn’t switch camera');
+      const t = fresh.getVideoTracks()[0];
+      for (const p of this.peers.values()) if (p.camSender) await p.camSender.replaceTrack(t);
+      this.cam.getTracks().forEach((x) => x.stop());
+      // keep the same stream id the others already know about
+      this.cam.getVideoTracks().forEach((x) => this.cam.removeTrack(x)); this.cam.addTrack(t);
+      refreshCall();
+    }
+  },
+
+  /** Everything visible in the call: people tiles + screen shares, with their streams. */
+  tiles() {
+    const members = S.calls[this.channelId] || [];
     const out = [];
-    if (this.screen) out.push({ key: 'me', label: 'Your screen' });
-    for (const [cid, p] of this.peers) if (p.video) {
-      const m = (S.calls[this.channelId] || []).find((x) => x.cid === cid);
-      out.push({ key: cid, label: `${m ? user(m.userId).name.split(' ')[0] : 'Someone'}’s screen` });
+    for (const m of members) {
+      const me = m.cid === S.cid;
+      const p = this.peers.get(m.cid);
+      const cam = me ? this.cam : (m.cam && m.camStream ? p?.streams.get(m.camStream) : null);
+      out.push({ key: 'cam:' + m.cid, cid: m.cid, kind: 'person', user: user(m.userId), me, muted: m.muted, stream: cam || null });
+      if (m.sharing) {
+        const scr = me ? this.screen : (m.screenStream ? p?.streams.get(m.screenStream) : null);
+        if (scr) out.push({ key: 'screen:' + m.cid, cid: m.cid, kind: 'screen', user: user(m.userId), me, stream: scr });
+      }
     }
     return out;
   },
-  streamFor(key) { return key === 'me' ? this.screen : this.peers.get(key)?.video || null; },
+  streamFor(key) { return this.tiles().find((t) => t.key === key)?.stream || null; },
 
   meter(key, stream) {
     if (!this.ctx || !stream.getAudioTracks().length) return;
@@ -818,10 +1154,124 @@ const Call = {
     }
     if (changed) this.paintSpeaking();
   },
-  paintSpeaking() { $$('.pt[data-cid]').forEach((el) => el.classList.toggle('speaking', this.speaking.has(el.dataset.cid))); },
+  paintSpeaking() {
+    const docs = [document, this.pipWin?.document].filter(Boolean);
+    for (const d of docs) $$('[data-cid]', d).forEach((el) => el.classList.toggle('speaking', this.speaking.has(el.dataset.cid)));
+  },
+
+  // ---- pop the whole call out into a floating window (Document Picture-in-Picture), or fall back to video PiP
+  pipWin: null,
+  async popCall() {
+    if (this.pipWin) { this.closePip(); return; }
+    if (!window.documentPictureInPicture) {
+      const v = $('#callView video') || null;
+      if (v) return popOut(v);
+      return toast('Your browser can’t pop out calls yet (try Chrome)');
+    }
+    try {
+      const w = await documentPictureInPicture.requestWindow({ width: 380, height: 300 });
+      this.pipWin = w;
+      for (const href of ['/css/base.css', '/css/app.css']) { const l = w.document.createElement('link'); l.rel = 'stylesheet'; l.href = href; w.document.head.appendChild(l); }
+      w.document.documentElement.dataset.theme = 'dark';
+      w.document.body.className = 'pip-body';
+      w.addEventListener('pagehide', () => { this.pipWin = null; renderCallView(); });
+      renderPip();
+    } catch { toast('Couldn’t open the floating window'); }
+  },
+  closePip() { try { this.pipWin?.close(); } catch {} this.pipWin = null; },
 };
 setInterval(() => Call.tick(), 110);
 window.addEventListener('beforeunload', () => { if (Call.channelId) send({ t: 'call.leave' }); });
+
+function refreshCall() { renderInspector(); renderCallView(); renderCallPill(); renderHeader(); renderPip(); }
+
+const tileHTML = (t, big) => `<div class="tile ${t.kind} ${t.stream ? 'has-video' : ''} ${t.me && t.kind === 'person' ? 'mirror' : ''} ${big ? 'big' : ''}" data-key="${t.key}" ${t.kind === 'person' ? `data-cid="${t.cid}"` : ''}>
+  ${t.stream ? `<video autoplay playsinline muted data-stream="${t.key}"></video>` : `<div class="tile-av">${avatar(t.user)}</div>`}
+  <div class="tile-name">${t.kind === 'screen' ? icon('screen', 13) : t.muted ? `<span class="m">${icon('micOff', 13)}</span>` : ''}<span>${t.kind === 'screen' ? `${t.me ? 'Your' : esc(t.user.name.split(' ')[0]) + '’s'} screen` : t.me ? 'You' : esc(t.user.name.split(' ')[0])}</span></div>
+  ${t.stream ? `<div class="tile-acts"><button data-focus="${t.key}" title="Focus">${icon('maximize', 14)}</button><button data-tpip="${t.key}" title="Picture-in-picture">${icon('pip', 14)}</button></div>` : ''}
+</div>`;
+
+let callSig = '';
+function renderCallView() {
+  const el = $('#callView'), main = $('.main'); if (!el || !main) return;
+  const show = S.view === 'call' && Call.channelId && Call.channelId === S.channel && !FM.open;
+  main.classList.toggle('call-mode', !!show);
+  if (!show) { if (el.innerHTML) el.innerHTML = ''; callSig = ''; return; }
+  const tiles = Call.tiles();
+  const screens = tiles.filter((t) => t.kind === 'screen');
+  if (Call.focus && !tiles.some((t) => t.key === Call.focus && t.stream)) Call.focus = null;
+  const focusKey = Call.focus || screens[0]?.key || null;
+  const sig = JSON.stringify([tiles.map((t) => [t.key, !!t.stream, t.muted]), focusKey, Call.muted, Call.deaf, !!Call.cam, Call.sharing, !!Call.pipWin]);
+  if (sig === callSig) return Call.paintSpeaking();
+  callSig = sig;
+  const c = channel(Call.channelId);
+  const focus = focusKey && tiles.find((t) => t.key === focusKey);
+  const rest = focus ? tiles.filter((t) => t !== focus) : tiles;
+  const n = rest.length;
+  el.innerHTML = `
+    <div class="cv-top"><span class="live-dot"></span><b>${c?.dm ? esc(c.name) : '#' + esc(c?.name || '')}</b><span class="cv-time" id="cvTime">${clock((Date.now() - Call.startedAt) / 1000)}</span><span class="cv-n">${tiles.filter((t) => t.kind === 'person').length} in call</span></div>
+    <div class="cv-stage ${focus ? 'focused' : `grid g${Math.min(n, 9)}`}">
+      ${focus ? `<div class="cv-focus">${tileHTML(focus, true)}</div><div class="cv-strip">${rest.map((t) => tileHTML(t)).join('')}</div>` : rest.map((t) => tileHTML(t)).join('')}
+    </div>
+    <div class="cv-bar">
+      <button class="cb ${Call.muted ? 'off' : ''}" data-c="mute" title="${Call.muted ? 'Unmute' : 'Mute'}">${icon(Call.muted ? 'micOff' : 'mic', 20)}<span>${Call.muted ? 'Unmute' : 'Mute'}</span></button>
+      <button class="cb ${Call.cam ? 'on' : 'off'}" data-c="cam" title="Camera">${icon(Call.cam ? 'video' : 'videoOff', 20)}<span>Camera</span></button>
+      <button class="cb ${Call.sharing ? 'on' : ''}" data-c="share" title="Share screen">${icon('screen', 20)}<span>${Call.sharing ? 'Stop' : 'Share'}</span></button>
+      <button class="cb ${Call.deaf ? 'off' : ''}" data-c="deaf" title="Deafen">${icon(Call.deaf ? 'headOff' : 'headphones', 20)}<span>${Call.deaf ? 'Undeafen' : 'Deafen'}</span></button>
+      <button class="cb ${Call.pipWin ? 'on' : ''}" data-c="pip" title="Pop out call">${icon('pip', 20)}<span>Pop out</span></button>
+      <button class="cb" data-c="dev" title="Devices">${icon('gear', 20)}<span>Devices</span></button>
+      <button class="cb red" data-c="leave" title="Leave">${icon('hangup', 22)}<span>Leave</span></button>
+    </div>`;
+  $$('video[data-stream]', el).forEach((v) => { v.srcObject = Call.streamFor(v.dataset.stream); });
+  el.onclick = (e) => {
+    const f = e.target.closest('[data-focus]'); if (f) { Call.focus = Call.focus === f.dataset.focus ? null : f.dataset.focus; callSig = ''; return renderCallView(); }
+    const pp = e.target.closest('[data-tpip]'); if (pp) return popOut(pp.closest('.tile').querySelector('video'));
+    const a = e.target.closest('[data-c]')?.dataset.c; if (!a) return;
+    ({ mute: () => Call.toggleMute(), cam: () => Call.toggleCam(), share: () => (Call.sharing ? Call.stopShare() : Call.share()), deaf: () => Call.toggleDeaf(),
+      pip: () => Call.popCall(), dev: sheetDevices, leave: () => Call.leave() })[a]?.();
+  };
+  el.ondblclick = (e) => { const v = e.target.closest('.tile video'); if (v) (v.requestFullscreen?.() || v.webkitEnterFullscreen?.()); };
+  Call.paintSpeaking();
+}
+setInterval(() => { const t = $('#cvTime'); if (t && Call.channelId) t.textContent = clock((Date.now() - Call.startedAt) / 1000); }, 1000);
+
+/** Contents of the floating call window. */
+function renderPip() {
+  const w = Call.pipWin; if (!w) return;
+  if (!Call.channelId) return Call.closePip();
+  const tiles = Call.tiles();
+  const main = tiles.find((t) => t.kind === 'screen' && t.stream) || tiles.find((t) => t.stream && !t.me) || null;
+  const people = tiles.filter((t) => t.kind === 'person');
+  w.document.body.innerHTML = `<div class="pip">
+    <div class="pip-stage">${main ? tileHTML(main, true) : `<div class="pip-people">${people.map((t) => tileHTML(t)).join('')}</div>`}</div>
+    <div class="pip-bar">
+      <button class="cb ${Call.muted ? 'off' : ''}" data-c="mute">${icon(Call.muted ? 'micOff' : 'mic', 18)}</button>
+      <button class="cb ${Call.cam ? 'on' : 'off'}" data-c="cam">${icon(Call.cam ? 'video' : 'videoOff', 18)}</button>
+      <button class="cb ${Call.sharing ? 'on' : ''}" data-c="share">${icon('screen', 18)}</button>
+      <button class="cb red" data-c="leave">${icon('hangup', 18)}</button>
+    </div></div>`;
+  $$('video[data-stream]', w.document).forEach((v) => { v.srcObject = Call.streamFor(v.dataset.stream); });
+  w.document.body.onclick = (e) => {
+    const a = e.target.closest('[data-c]')?.dataset.c; if (!a) return;
+    ({ mute: () => Call.toggleMute(), cam: () => Call.toggleCam(), share: () => (Call.sharing ? Call.stopShare() : Call.share()), leave: () => Call.leave() })[a]?.();
+  };
+  Call.paintSpeaking();
+}
+
+async function sheetDevices() {
+  let list = [];
+  try { list = await navigator.mediaDevices.enumerateDevices(); } catch {}
+  const opts = (kind, cur) => list.filter((d) => d.kind === kind).map((d, i) => `<option value="${esc(d.deviceId)}" ${d.deviceId === cur ? 'selected' : ''}>${esc(d.label || `${kind} ${i + 1}`)}</option>`).join('');
+  const outOk = 'setSinkId' in HTMLMediaElement.prototype;
+  sheet(`<h3>Devices</h3><p class="sub">Switch without leaving the call.</p>
+    <form id="f">
+      <div class="field"><label>Microphone</label><select class="input" data-k="mic"><option value="">System default</option>${opts('audioinput', Call.dev.mic)}</select></div>
+      <div class="field"><label>Camera</label><select class="input" data-k="cam"><option value="">System default</option>${opts('videoinput', Call.dev.cam)}</select></div>
+      ${outOk ? `<div class="field"><label>Speaker</label><select class="input" data-k="out"><option value="">System default</option>${opts('audiooutput', Call.dev.out)}</select></div>` : ''}
+      <div class="row"><button type="button" class="btn btn-primary" data-close>Done</button></div></form>`, (el) => {
+    $$('select[data-k]', el).forEach((s) => s.onchange = () => Call.setDevice(s.dataset.k, s.value));
+  });
+}
 
 // ====================================================================== palette, menus, sheets
 function closeScrim() { const s = $('#scrim'); s.classList.remove('show'); s.innerHTML = ''; }
@@ -842,16 +1292,17 @@ function openPalette() {
     { label: 'Set status', icon: 'status', run: sheetStatus },
     { label: 'Edit profile', icon: 'user', run: sheetProfile },
     { label: 'Share a GitHub repo', icon: 'github', run: sheetRepos },
-    { label: 'Toggle dark mode', icon: 'moon', run: () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark') },
+    { label: 'New direct message', icon: 'chat', run: sheetNewDM },
     { label: 'Sign out', icon: 'logout', run: signOut },
   ];
   const draw = () => {
     const t = q.value.toLowerCase().trim();
     const m = (s) => s.toLowerCase().includes(t);
     items = [
+      ...S.dms.filter((d) => m(dmName(d))).map((d) => ({ group: 'Direct messages', html: `${avatar(dmOthers(d)[0] || S.me)} ${esc(dmName(d))}<small>DM</small>`, run: () => openChannel(d.id) })),
       ...S.channels.filter((c) => m(c.name)).map((c) => ({ group: 'Channels', html: `${icon('hash', 16)} ${esc(c.name)}<small>${esc(teamOf(S.team)?.name || '')}</small>`, run: () => openChannel(c.id) })),
       ...S.teams.filter((x) => x.id !== S.team && m(x.name)).map((x) => ({ group: 'Teams', html: `<span class="avatar" style="--c:${esc(x.color)};border-radius:6px">${esc(initial(x.name))}</span> ${esc(x.name)}<small>Switch team</small>`, run: () => openTeam(x.id) })),
-      ...[...S.members.values()].filter((u) => t && (m(u.name) || m(u.handle))).map((u) => ({ group: 'People', html: `${avatar(u)} ${esc(u.name)}<small>@${esc(u.handle)} · mention</small>`, run: () => { const i = $('#input'); i.value += `@${u.handle} `; i.focus(); } })),
+      ...[...S.members.values()].filter((u) => t && u.id !== S.me.id && (m(u.name) || m(u.handle))).map((u) => ({ group: 'People', html: `${avatar(u)} ${esc(u.name)}<small>@${esc(u.handle)} · message</small>`, run: () => openDM(u.id) })),
       ...actions.filter((a) => m(a.label)).map((a) => ({ group: 'Actions', html: `${icon(a.icon, 16)} ${esc(a.label)}`, run: a.run })),
     ];
     idx = Math.min(idx, Math.max(0, items.length - 1));
@@ -961,7 +1412,11 @@ async function sheetProfile() {
   let color = p.color;
   sheet(`<h3>Edit profile</h3><p class="sub">Your page lives at <a href="/${esc(p.handle)}" target="_blank">${esc(location.host)}/${esc(p.handle)}</a></p>
     <form id="f" class="profile-form">
-      <div class="pf-row">${avatar(p, 'pf-av')}<div class="swatches" id="sw">${COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" class="${c === color ? 'on' : ''}"></button>`).join('')}</div></div>
+      <div class="pf-photo">${avatar(p, 'pf-av')}<div class="pf-photo-btns">
+        <button type="button" class="btn btn-secondary" id="pfUp">${icon('camera', 15)} Upload photo</button>
+        ${p.avatar ? `<button type="button" class="btn btn-secondary" id="pfRm">Remove</button>` : ''}
+        <input type="file" id="pfFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div></div>
+      <div class="pf-row"><span class="pf-lbl">Colour</span><div class="swatches" id="sw">${COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" class="${c === color ? 'on' : ''}"></button>`).join('')}</div></div>
       <div class="field"><label>Name</label><input class="input" id="name" maxlength="40" value="${esc(p.name)}"></div>
       <div class="field"><label>Bio</label><textarea class="input" id="bio" maxlength="200" rows="3" placeholder="what are you building?">${esc(p.bio)}</textarea></div>
       <div class="pf-2"><div class="field"><label>Location</label><input class="input" id="loc" maxlength="40" value="${esc(p.location)}" placeholder="Delhi, India"></div>
@@ -975,6 +1430,24 @@ async function sheetProfile() {
       <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" id="save">Save</button></div>
     </form>`, (el) => {
     let banner = p.banner || '';
+    $('#pfUp', el).onclick = () => $('#pfFile', el).click();
+    $('#pfRm', el) && ($('#pfRm', el).onclick = async () => {
+      const r = await api('/api/me', { method: 'PATCH', body: { removeAvatar: true } }).catch((x) => { toast(x.message); return null; });
+      if (r) { applyMe(r.user); closeScrim(); toast('Photo removed'); }
+    });
+    $('#pfFile', el).onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const btn = $('#pfUp', el); btn.disabled = true; btn.textContent = 'Uploading…';
+      try {
+        const blob = await squareAvatar(f);
+        const up = await uploadBlob(blob, 'avatar.webp');
+        const r = await api('/api/me', { method: 'PATCH', body: { avatarUpload: up.id } });
+        applyMe(r.user);
+        const av = $('.pf-av', el); av.style.background = `url('${r.user.avatar}') center/cover`; av.textContent = '';
+        toast('Profile picture updated');
+      } catch (x) { toast(x.message || 'Upload failed'); }
+      btn.disabled = false; btn.innerHTML = `${icon('camera', 15)} Upload photo`;
+    };
     $('#sw', el).onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; $$('#sw button', el).forEach((b) => b.classList.toggle('on', b.dataset.c === c)); $('.pf-av', el).style.setProperty('--c', c); };
     $$('[data-b]', el).forEach((b) => b.onclick = () => { banner = b.dataset.b; $$('[data-b]', el).forEach((x) => x.classList.toggle('on', x === b)); });
     $('#f', el).onsubmit = async (e) => {
@@ -983,14 +1456,28 @@ async function sheetProfile() {
       try {
         const r = await api('/api/me', { method: 'PATCH', body: { name: $('#name', el).value, bio: $('#bio', el).value, location: $('#loc', el).value,
           website: $('#web', el).value.trim(), github: $('#gh', el).value.trim(), useGithubAvatar: $('#ghav', el).checked, color, banner } });
-        Object.assign(S.me, r.user);
-        const m = S.members.get(S.me.id); if (m) Object.assign(m, r.user);
-        closeScrim(); renderRail(); renderMembers(); renderFeed({ keep: true });
+        applyMe(r.user);
+        closeScrim();
         toast('Profile saved');
       } catch (x) { $('#err', el).textContent = x.message; $('#save', el).disabled = false; }
     };
   });
 }
+function applyMe(u) {
+  Object.assign(S.me, u);
+  const m = S.members.get(S.me.id); if (m) Object.assign(m, u);
+  renderRail(); renderMembers(); renderFeed({ keep: true }); renderInspector();
+}
+/** Centre-crop to a square and shrink to 512px WebP (keeps GIFs animated by uploading them as-is). */
+async function squareAvatar(file) {
+  if (file.type === 'image/gif') return file;
+  const bmp = await createImageBitmap(file);
+  const side = Math.min(bmp.width, bmp.height), size = Math.min(512, side);
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  c.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+  return new Promise((res) => c.toBlob((b) => res(b), 'image/webp', 0.9));
+}
+
 async function sheetRepos() {
   sheet(`<h3>Share a repo</h3><p class="sub">Posts a live repo card in #${esc(channel(S.channel)?.name || '')}.</p>
     <input class="input" id="rq" placeholder="Filter your repos, or paste any github.com link">
@@ -1031,7 +1518,7 @@ function meMenu(anchor) {
     <div class="mi" data-a="profile">${icon('user', 16)} Edit profile</div>
     <div class="mi" data-a="view">${icon('link', 16)} View my page · /${esc(S.me.handle)}</div>
     <div class="mi" data-a="status">${icon('status', 16)} Set status</div>
-    <div class="mi" data-a="theme">${icon('moon', 16)} Appearance: ${theme[0].toUpperCase() + theme.slice(1)}</div><hr>
+    <div class="mi" data-a="notif">${icon('chat', 16)} Desktop notifications${'Notification' in window && Notification.permission === 'granted' ? ' · on' : ''}</div><hr>
     <div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -1039,7 +1526,7 @@ function meMenu(anchor) {
     if (a === 'status') sheetStatus();
     if (a === 'profile') sheetProfile();
     if (a === 'view') window.open(`/${S.me.handle}`, '_blank');
-    if (a === 'theme') setTheme(theme === 'system' ? 'dark' : theme === 'dark' ? 'light' : null);
+    if (a === 'notif') { if (!('Notification' in window)) toast('Not supported in this browser'); else Notification.requestPermission().then((p) => toast(p === 'granted' ? 'Notifications on for DMs and mentions' : 'Notifications are blocked in your browser settings')); }
     if (a === 'out') signOut();
   };
 }
@@ -1066,9 +1553,11 @@ async function signOut() {
   if (!me) { location.href = '/login'; return; }
   if (!me.teams.length) { location.href = '/signup'; return; }
   S.me = me.user; S.teams = me.teams;
+  if (window.matchMedia('(max-width: 1100px)').matches) S.inspector = false; // phones/tablets: details start closed
   renderShell();
   FM.init();
   connect();
+  loadDMs();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);

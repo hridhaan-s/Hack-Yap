@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Frequency · chat, calls and music for people who ship</title>
-  <meta name="description" content="Chat, calls, screen share and listen-together music in one tab. Built for people who ship at 3am.">
+  <title>Hack Yap · team chat, calls and music for hackers</title>
+  <meta name="description" content="Hack Yap is team chat, calls, screen share and listen-together music in one tab. Built by TEAM HR for hackers and student builders who ship at 3am.">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -26,9 +26,9 @@
 
   <header class="nav">
     <div class="wrap nav-in">
-      <a class="brand" href="/" aria-label="Frequency home">
-        <img src="/favicon.svg" alt="" width="26" height="26">
-        <span>Frequency</span>
+      <a class="brand" href="/" aria-label="Hack Yap home">
+        <img src="/assets/logo-mark.svg" alt="" width="30" height="30">
+        <span>Hack Yap</span>
       </a>
       <nav class="nav-links" aria-label="Main">
         <a href="#why" class="hide-sm">Features</a>
@@ -36,7 +36,7 @@
         <a href="#code" class="hide-sm">Code together</a>
         <a href="#" class="hide-md">Changelog</a>
         <a href="/login">Sign in</a>
-        <a href="/signup" class="btn btn-sm">Get Frequency</a>
+        <a href="/signup" class="btn btn-sm">Get <span class="hide-xs">Hack Yap</span><span class="show-xs">in</span></a>
       </nav>
     </div>
   </header>
@@ -46,30 +46,30 @@
     <section class="hero">
       <div class="hero-stage" id="stage">
         <div class="glow" aria-hidden="true"></div>
-        <svg class="hero-fallback" viewBox="0 0 320 220" aria-hidden="true">
+        <svg class="hero-fallback" viewBox="0 0 64 64" aria-hidden="true">
           <defs>
-            <linearGradient id="chrome" x1="0" y1="0" x2="1" y2="1">
+            <linearGradient id="chrome" x1="6" y1="8" x2="58" y2="57" gradientUnits="userSpaceOnUse">
               <stop offset="0" stop-color="#ffd3f0"/>
-              <stop offset=".3" stop-color="#9aa0b4"/>
-              <stop offset=".55" stop-color="#c7f5e4"/>
-              <stop offset=".75" stop-color="#5b6072"/>
+              <stop offset=".28" stop-color="#9aa0b4"/>
+              <stop offset=".52" stop-color="#c7f5e4"/>
+              <stop offset=".74" stop-color="#5b6072"/>
               <stop offset="1" stop-color="#cfd8ff"/>
             </linearGradient>
+            <mask id="hfm" maskUnits="userSpaceOnUse" x="0" y="0" width="64" height="64">
+              <rect width="64" height="64" fill="#fff"/>
+              <path d="M18.5 19 27 27l-8.5 8M31.5 35H44" fill="none" stroke="#000" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+            </mask>
           </defs>
-          <g fill="none" stroke="url(#chrome)" stroke-width="26" stroke-linecap="round">
-            <path d="M40 60 C 85 20, 115 20, 160 60 S 235 100, 280 60"/>
-            <path d="M40 110 C 85 70, 115 70, 160 110 S 235 150, 280 110"/>
-            <path d="M40 160 C 85 120, 115 120, 160 160 S 235 200, 280 160"/>
-          </g>
+          <path mask="url(#hfm)" fill="url(#chrome)" d="M19 8H45A13 13 0 0 1 58 21V33A13 13 0 0 1 45 46H24C20.5 50 15.5 54.6 8.4 56.6C10.6 53.2 11.6 49.6 11.3 45.3C8 42.6 6 38.2 6 33V21A13 13 0 0 1 19 8Z"/>
         </svg>
         <canvas id="wave" aria-hidden="true"></canvas>
       </div>
 
       <div class="wrap hero-copy">
-        <h1>Find your <span class="rainbow">frequency</span>.</h1>
-        <p class="sub">Chat, calls, screen share and music in one tab. Built for people who ship at 3am and want their friends in the room while they do it.</p>
+        <h1>Where hackers <span class="rainbow">yap</span>.</h1>
+        <p class="sub">Team chat, calls, screen share and listen-together music in one tab. Hack Yap is for builders who ship at 3am and want their friends in the room while they do it.</p>
         <div class="cta-row">
-          <a class="btn" href="/signup">Get Frequency, it's free</a>
+          <a class="btn" href="/signup">Get Hack Yap, it's free</a>
           <a class="btn btn-ghost" href="/login">I already have one</a>
         </div>
         <p class="tiny mono">no credit card. no "book a demo". just a tab.</p>
@@ -79,36 +79,42 @@
     <!-- why -->
     <section class="sec" id="why">
       <div class="wrap">
-        <h2>Why Frequency?</h2>
+        <h2>Why Hack Yap?</h2>
         <p class="lede">Because your group chat, your call app and your shared playlist shouldn't be three different tabs eating 4 GB of RAM.</p>
 
         <div class="why-grid">
           <article class="card">
             <span class="card-ico" aria-hidden="true">#</span>
             <h3>Rooms with doors</h3>
-            <p>Make a team, make some channels, drop an invite link in the group chat. Done. No "request access" purgatory.</p>
+            <p>Make a team, make some channels, drop an invite link in the group chat. Slide into DMs <span class="new">new</span> when it's not for #general.</p>
           </article>
 
           <article class="card" id="code">
             <span class="card-ico" aria-hidden="true">{}</span>
             <h3>Code that looks like code</h3>
-            <p>Triple backticks, real syntax highlighting. Paste the stack trace, we'll color it in.</p>
+            <p>Triple backticks, real syntax highlighting. Paste the stack trace, or just paste the screenshot <span class="new">new</span>.</p>
             <pre class="mini-code" aria-label="example code block"><code><span class="k">const</span> <span class="f">bug</span> = <span class="s">"not a bug"</span>; <span class="c">// feature</span></code></pre>
           </article>
 
           <article class="card">
             <span class="card-ico" aria-hidden="true">))</span>
             <h3>Hop on. Share screen.</h3>
-            <p>Every channel has a voice call and screen share built in. No scheduling a meeting to have a meeting.</p>
+            <p>Every channel has a voice call and screen share built in. Pop the call into PiP and keep coding. No meeting to schedule the meeting.</p>
           </article>
 
           <article class="card" id="tune">
             <span class="card-ico" aria-hidden="true">&#9835;</span>
-            <h3>Tune into a friend's frequency</h3>
-            <p>Listen together from YouTube, YT Music or SoundCloud. Ad-free, synced to the beat. Or ride your own.</p>
+            <h3>Tune into a friend's Frequency</h3>
+            <p>Frequency is the music bit. Listen together from YouTube, YT Music or SoundCloud. Ad-free, synced to the beat, with lyrics and previews.</p>
             <ul class="chips" aria-label="music effects">
               <li>sped up</li><li>slowed + reverb</li><li>nightcore</li><li>bass boost</li>
             </ul>
+          </article>
+
+          <article class="card">
+            <span class="card-ico" aria-hidden="true">@</span>
+            <h3>Your corner at /handle</h3>
+            <p>A public profile with your GitHub, repo cards and a custom profile picture <span class="new">new</span>. Send the link instead of a resume.</p>
           </article>
 
           <article class="card">
@@ -116,12 +122,6 @@
             <h3>Ctrl K everything</h3>
             <p>Command palette plus slash commands. <span class="mono hl">/play</span> <span class="mono hl">/shrug</span> <span class="mono hl">/call</span>. Hands never leave the keyboard.</p>
             <p class="keys" aria-hidden="true"><kbd>Ctrl</kbd><kbd>K</kbd></p>
-          </article>
-
-          <article class="card">
-            <span class="card-ico" aria-hidden="true">~</span>
-            <h3>Runs on a potato</h3>
-            <p>Light on resources and self-hostable. Throw it on a friend's server and it'll be fine. Probably. It's been fine so far.</p>
           </article>
         </div>
       </div>
@@ -144,7 +144,7 @@
           </div>
           <div class="bars" data-max="400">
             <div class="bar-row">
-              <span class="who">Frequency</span>
+              <span class="who">Hack Yap</span>
               <div class="track"><div class="fill fill-us" data-v="42"></div></div>
               <span class="num"><b data-v="42">0</b> ms</span>
             </div>
@@ -191,15 +191,17 @@
     <section class="sec" id="things">
       <div class="wrap">
         <h2>Does the thing you want</h2>
-        <p class="lede">And a few things you didn't know you wanted. The ones marked <span class="soon">soon</span> are cooking.</p>
+        <p class="lede">And a few things you didn't know you wanted. <span class="new">new</span> just shipped. <span class="soon">soon</span> is cooking.</p>
       </div>
 
       <div class="marquee" data-dir="left">
         <ul class="track-row">
-          <li class="mq"><h3>Tune in</h3><p>click a friend's status, hear what they hear</p></li>
+          <li class="mq"><h3>Tune in</h3><p>click a friend's status, hear their Frequency</p></li>
+          <li class="mq"><h3>DMs <span class="new">new</span></h3><p>for the "ok but between us" messages</p></li>
           <li class="mq"><h3>Sped up</h3><p>1.25&times; for when the deadline is in 40 minutes</p></li>
           <li class="mq"><h3>Slowed + reverb</h3><p>for when the deadline was 40 minutes ago</p></li>
           <li class="mq"><h3>Synced lyrics</h3><p>karaoke in #general. sorry in advance</p></li>
+          <li class="mq"><h3>Paste screenshots <span class="new">new</span></h3><p>ctrl V the bug. attachments just work</p></li>
           <li class="mq"><h3>Emoji shower <span class="soon">soon</span></h3><p>it's raining &#127881; and nobody asked</p></li>
           <li class="mq"><h3>:custom: emoji <span class="soon">soon</span></h3><p>upload your friend's worst selfie as :bruh:</p></li>
           <li class="mq"><h3>GIFs <span class="soon">soon</span></h3><p>reaction GIFs, pronounced however you want</p></li>
@@ -208,13 +210,15 @@
       </div>
       <div class="marquee" data-dir="right">
         <ul class="track-row">
+          <li class="mq"><h3>PiP calls</h3><p>keep the call floating while you code</p></li>
+          <li class="mq"><h3>Custom pfp <span class="new">new</span></h3><p>finally replace the letter in a circle</p></li>
           <li class="mq"><h3>Scheduled messages <span class="soon">soon</span></h3><p>write at 3am, send at 9am, look responsible</p></li>
-          <li class="mq"><h3>PiP mode <span class="soon">soon</span></h3><p>keep the call floating while you code</p></li>
           <li class="mq"><h3>Code together</h3><p>two screen shares side by side. pair on hard mode</p></li>
           <li class="mq"><h3>Guest links <span class="soon">soon</span></h3><p>let the judge in without making them sign up</p></li>
           <li class="mq"><h3>Email pings <span class="soon">soon</span></h3><p>we'll poke you if someone @'s you while you sleep</p></li>
-          <li class="mq"><h3>Sign in with GitHub <span class="soon">soon</span></h3><p>one click, zero passwords to forget</p></li>
-          <li class="mq"><h3>Typing indicators</h3><p>watch them type, stop, type again. drama</p></li>
+          <li class="mq"><h3>Remote control <span class="soon">soon</span></h3><p>"move over, let me drive" but over the internet</p></li>
+          <li class="mq"><h3>Ad-free + previews</h3><p>hear a snippet before you queue it for everyone</p></li>
+          <li class="mq"><h3>Repo cards</h3><p>drop a GitHub link, get a card that looks good</p></li>
           <li class="mq"><h3>Presence</h3><p>green dot means awake. grey dot means lying</p></li>
         </ul>
       </div>
@@ -223,10 +227,11 @@
     <!-- final -->
     <section class="sec final">
       <div class="wrap">
-        <h2>Get on the same <span class="rainbow">frequency</span>.</h2>
+        <img class="final-mark" src="/assets/logo-mark.svg" alt="" width="72" height="72">
+        <h2>Yap. Ship. <span class="rainbow">Repeat</span>.</h2>
         <p class="lede">Your team's already awake. Might as well hang out somewhere that doesn't suck.</p>
         <div class="cta-row center">
-          <a class="btn" href="/signup">Get Frequency</a>
+          <a class="btn" href="/signup">Get Hack Yap</a>
           <a class="btn btn-ghost" href="/login">Sign in</a>
         </div>
       </div>
@@ -235,7 +240,8 @@
 
   <footer class="foot">
     <div class="wrap foot-in">
-      <span><img src="/favicon.svg" alt="" width="16" height="16"> Frequency &middot; built by TEAM HR &middot; made for people who ship</span>
+      <img class="foot-logo" src="/assets/logo.svg" alt="Hack Yap" width="110" height="26">
+      <span>built by TEAM HR &middot; for hackers who ship</span>
       <span class="mono tiny">v0 &middot; still warm</span>
     </div>
   </footer>

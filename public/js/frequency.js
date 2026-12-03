@@ -34,6 +34,12 @@ const FM = {
       dots: '<circle cx="5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="19" cy="12" r="1.3" fill="currentColor"/>',
       next1: '<path d="M5 12h14M13 6l6 6-6 6"/>',
       list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+      sync: '<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M21 4v5h-5M3 20v-5h5"/>',
+      shuffle: '<path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
+      importPl: '<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
+      pencil: '<path d="M17 3a2.8 2.8 0 0 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/>',
+      ext: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
     });
     this.fx = { ...this.fx, ...store.get('fx', {}) };
     this.vol = store.get('fmvol', 80);
@@ -55,9 +61,11 @@ const FM = {
 
   onEvent(m) {
     if (m.t === 'fm.state') {
-      const prevId = this.st?.current?.id;
+      const prevId = this.st?.current?.id, prevKey = this.st?.key;
       S.offset = m.state.serverNow - Date.now();
       this.st = m.state; this.key = m.state.key;
+      if (this.open && this.tab === 'playlist' && prevKey !== m.state.key) this.renderView(); // "Play" vs "Play for everyone"
+      if (m.state.current?.id !== prevId) this.markPlaying();
       this.onair.set(m.state.key, { ...m.state, current: m.state.current });
       if (m.state.current?.id !== prevId) { this.lyrics = { id: null, data: null }; if (this.np) this.loadLyrics(); }
       this.sync(); this.renderBar(); this.renderNP(); this.renderSide();
@@ -78,7 +86,7 @@ const FM = {
     if (!key) return '';
     if (key === this.myKey()) return 'Your frequency';
     const [k, id] = key.split(':');
-    if (k === 'c') return `#${channel(Number(id))?.name || 'channel'} frequency`;
+    if (k === 'c') { const c = channel(Number(id)); return c?.dm ? `DM with ${c.name}` : `#${c?.name || 'channel'} frequency`; }
     return `${user(Number(id)).name.split(' ')[0]}’s frequency`;
   },
   live(r) { return r && r.current && !r.paused; },
@@ -111,7 +119,50 @@ const FM = {
     toast(next ? 'Playing next' : 'Added to queue');
   },
   ctl(action, extra = {}) { if (this.key) send({ t: 'fm.ctl', key: this.key, action, ...extra }); },
-  toggle() { this.unlock(); if (this.st?.current) this.ctl(this.st.paused ? 'play' : 'pause'); },
+  toggle() {
+    if (this.needTap) { this.unlock(); return; } // the room is already playing; this tap just unblocks audio here
+    this.unlock(); if (this.st?.current) this.ctl(this.st.paused ? 'play' : 'pause');
+  },
+  /** Is the frequency we're on shared with others (a channel, or a friend's)? */
+  shared() { return !!this.key && this.key !== this.myKey(); },
+  phone() { return matchMedia('(max-width: 640px)').matches; },
+  ago(ts) {
+    if (!ts) return 'never';
+    const s = Math.max(0, (serverNow() - ts) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+    return `${Math.floor(s / 86400)}d ago`;
+  },
+  /** Mirrors the server's playlistUrl(): YouTube/YT Music playlists + albums, SoundCloud sets and likes. */
+  isPlaylistLink(q) {
+    let u; try { u = new URL(String(q).trim()); } catch { return false; }
+    const h = u.hostname.toLowerCase();
+    if (/(^|\.)soundcloud\.com$/.test(h)) return /^\/[\w-]+\/(sets\/[^/]+|likes|tracks|popular-tracks|reposts)\/?/.test(u.pathname);
+    if (!/(^|\.)(youtube\.com|youtu\.be)$/.test(h)) return false;
+    const list = u.searchParams.get('list') || '';
+    if (/^RD/.test(list)) return !!u.searchParams.get('v');
+    return /^[\w-]{10,64}$/.test(list) || (/^music\.youtube\.com$/.test(h) && /^\/browse\/[\w-]+$/.test(u.pathname));
+  },
+  srcOfUrl(u) { return /soundcloud/.test(u || '') ? 'soundcloud' : /music\.youtube/.test(u || '') ? 'ytmusic' : 'youtube'; },
+  shuffled(list) { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; },
+  /** popMenu, kept inside the viewport on small screens. */
+  menu(anchor, html) {
+    const m = popMenu(anchor, html, 'below');
+    const r = m.getBoundingClientRect();
+    if (r.left < 8) m.style.left = '8px';
+    if (r.right > innerWidth - 8) m.style.left = Math.max(8, innerWidth - 8 - r.width) + 'px';
+    if (r.bottom > innerHeight - 8) m.style.top = Math.max(8, anchor.getBoundingClientRect().top - r.height - 6) + 'px';
+    return m;
+  },
+  /** Play a list from the top on frequency `key` (defaults to whatever we're tuned to). */
+  async playList(list, { shuffle = false, key } = {}) {
+    if (!list?.length) return;
+    const l = shuffle ? this.shuffled(list) : list;
+    if (key && key !== this.key) this.tune(key);
+    await this.play(l[0], l.slice(1, 200));
+    if (this.shared()) toast(`Playing for everyone on ${this.label(this.key)}`);
+  },
   async like(track) {
     const r = await api('/api/fm/like', { method: 'POST', body: { track } }).catch((e) => { toast(e.message); return null; });
     if (!r) return;
@@ -247,7 +298,7 @@ const FM = {
   art(t, cls = '') { return `<span class="fm-art ${cls}" style="${t?.art ? `background-image:url('${esc(t.art)}')` : ''}"></span>`; },
   srcBadge(src) { return `<span class="fm-src fm-src-${esc(src)}">${({ ytmusic: 'YT Music', youtube: 'YouTube', soundcloud: 'SoundCloud' })[src] || esc(src)}</span>`; },
   row(t, i, ctx) {
-    return `<div class="fm-row ${this.st?.current?.id === t.id ? 'playing' : ''}" data-i="${i}" data-ctx="${ctx}">
+    return `<div class="fm-row ${this.st?.current?.id === t.id ? 'playing' : ''}" data-i="${i}" data-ctx="${ctx}" data-id="${esc(t.id)}">
       <span class="fm-num">${this.st?.current?.id === t.id ? icon('wave', 14) : i + 1}</span>
       ${this.art(t)}
       <div class="fm-meta"><b>${esc(t.title)}</b><span>${esc(t.artist || 'Unknown artist')} ${this.srcBadge(t.src)}</span></div>
@@ -260,6 +311,15 @@ const FM = {
       </div>
     </div>`;
   },
+  markPlaying() {
+    const id = this.st?.current?.id;
+    $$('.fm-row[data-id]').forEach((el) => {
+      const on = el.dataset.id === id;
+      if (on === el.classList.contains('playing')) return;
+      el.classList.toggle('playing', on);
+      $('.fm-num', el).innerHTML = on ? icon('wave', 14) : String(Number(el.dataset.i) + 1);
+    });
+  },
   wireRows(root, lists) {
     $$('.fm-row', root).forEach((el) => {
       const list = lists[el.dataset.ctx] || [];
@@ -269,23 +329,35 @@ const FM = {
         if (a === 'like') return this.like(t);
         if (a === 'next') return this.enqueue(t, true);
         if (a === 'queue') return this.enqueue(t, false);
-        if (a === 'more') return this.trackMenu(e.target.closest('[data-a]'), t);
+        if (a === 'more') return this.trackMenu(e.target.closest('[data-a]'), t, el.dataset.ctx);
         // click a row: play it; in lists (liked, playlist) the rest becomes the queue
         const rest = el.dataset.ctx === 'search' ? undefined : list.slice(Number(el.dataset.i) + 1);
         this.play(t, rest);
       };
     });
   },
-  trackMenu(anchor, t) {
-    const pls = this.lib?.playlists || [];
-    const m = popMenu(anchor, `
-      <div class="mi" data-a="share">${icon('send', 16)} Share to #${esc(channel(S.channel)?.name || 'channel')}</div>
+  trackMenu(anchor, t, ctx) {
+    const pls = (this.lib?.playlists || []).filter((p) => !(ctx === 'pl' && p.id === this.playlist?.id));
+    const inPl = ctx === 'pl' && this.playlist;
+    const m = this.menu(anchor, `
+      ${this.phone() ? `<div class="mi" data-a="next">${icon('next1', 16)} Play next</div><div class="mi" data-a="queue">${icon('queue', 16)} Add to queue</div>` : ''}
+      ${S.channel && channel(S.channel) ? `<div class="mi" data-a="share">${icon('send', 16)} Share to #${esc(channel(S.channel).name)}</div>` : ''}
       <div class="mi" data-a="radio">${icon('radio', 16)} Start radio from this</div><hr>
       ${pls.map((p) => `<div class="mi" data-pl="${p.id}">${icon('list', 16)} Add to ${esc(p.name)}</div>`).join('')}
-      <div class="mi" data-a="newpl">${icon('plus', 16)} New playlist…</div>`, 'below');
+      <div class="mi" data-a="newpl">${icon('plus', 16)} New playlist…</div>
+      ${inPl ? `<hr><div class="mi danger" data-a="unpl">${icon('trash', 16)} Remove from ${esc(this.playlist.name)}</div>` : ''}`);
     m.onclick = async (e) => {
       const el = e.target.closest('[data-a],[data-pl]'); if (!el) return;
       m.remove();
+      if (el.dataset.a === 'next') return this.enqueue(t, true);
+      if (el.dataset.a === 'queue') return this.enqueue(t, false);
+      if (el.dataset.a === 'unpl') {
+        const id = this.playlist.id;
+        await api(`/api/fm/playlists/${id}/tracks?track=${encodeURIComponent(t.id)}`, { method: 'DELETE' }).catch((x) => toast(x.message));
+        if (this.playlist?.id === id) this.playlist.tracks = this.playlist.tracks.filter((x) => x.id !== t.id);
+        toast('Removed from playlist'); this.loadLibrary(); if (this.open && this.tab === 'playlist') this.renderView();
+        return;
+      }
       if (el.dataset.pl) { await api(`/api/fm/playlists/${el.dataset.pl}/tracks`, { method: 'POST', body: { track: t } }); toast('Added to playlist'); this.loadLibrary(); return; }
       if (el.dataset.a === 'share') send({ t: 'msg', channelId: S.channel, body: `🎧 ${t.title} · ${t.artist}\n${t.url}`, nonce: 'fm' + Date.now() });
       if (el.dataset.a === 'radio') { const r = await api(`/api/fm/radio/${encodeURIComponent(t.id)}`).catch(() => null); this.play(t, r?.results || []); toast('Radio started'); }
@@ -326,7 +398,7 @@ const FM = {
   },
   channelCardHTML(c) {
     const key = `c:${c.id}`, r = this.onair.get(key), tuned = this.key === key;
-    let h = `<div class="card fm-card"><h4>${icon('wave', 12)} #${esc(c.name)} frequency</h4>`;
+    let h = `<div class="card fm-card"><h4>${icon('wave', 12)} ${c.dm ? 'Listen together' : `#${esc(c.name)} frequency`}</h4>`;
     if (r && r.current) {
       h += `<div class="fm-mini">${this.art(r.current)}<div><b>${esc(r.current.title)}</b><span>${esc(r.current.artist)}</span></div></div>
         <div class="fm-listeners">${(r.listeners || []).map((id) => avatar(user(id))).join('')}<span>${r.listeners?.length || 0} tuned in${r.paused ? ' · paused' : ''}</span></div>`;
@@ -353,6 +425,7 @@ const FM = {
     const t = s.current;
     const others = (s.listeners || []).filter((id) => id !== S.me.id);
     el.innerHTML = `
+      <div class="fm-bar-prog"><i data-fm-fill></i></div>
       <div class="fm-bar-left" id="fmBarOpen">
         ${t ? this.art(t, 'lg') : `<span class="fm-art lg empty">${icon('wave', 20)}</span>`}
         <div class="fm-meta"><b>${t ? esc(t.title) : 'Nothing playing'}</b>
@@ -362,7 +435,7 @@ const FM = {
       <div class="fm-bar-mid">
         <div class="fm-ctl">
           <button class="icon-btn" data-a="prev" title="Previous">${icon('prev', 16)}</button>
-          <button class="fm-play" data-a="toggle" title="Play/Pause">${icon(!t || s.paused ? 'play' : 'pause', 18)}</button>
+          <button class="fm-play ${this.needTap ? 'tap' : ''}" data-a="toggle" title="${this.needTap ? 'Tap to listen' : 'Play/Pause'}">${icon(!t || s.paused || this.needTap ? 'play' : 'pause', 18)}</button>
           <button class="icon-btn" data-a="next" title="Next">${icon('skip', 16)}</button>
         </div>
         <div class="fm-scrub-row"><span data-fm-now>0:00</span><div class="fm-scrub" data-scrub><i data-fm-fill></i></div><span data-fm-dur>–:––</span></div>
@@ -379,7 +452,11 @@ const FM = {
       </div>`;
     el.onclick = (e) => {
       const a = e.target.closest('[data-a]')?.dataset.a;
-      if (!a) { if (e.target.closest('#fmBarOpen') && t) this.setNP(true); return; }
+      if (!a) {
+        // desktop: the left side opens Now Playing; phones: the whole mini-player does (except its controls)
+        if (t && (e.target.closest('#fmBarOpen') || (this.phone() && !e.target.closest('[data-scrub], input')))) this.setNP(true);
+        return;
+      }
       if (a === 'like' && t) this.like(t);
       if (a === 'toggle') this.toggle();
       if (a === 'prev') this.ctl('prev');
@@ -451,7 +528,7 @@ const FM = {
     el.innerHTML = `
       <div class="fm-np-bg" style="background-image:url('${esc(t.art)}')"></div>
       <button class="icon-btn fm-np-close" data-a="close" title="Close">${icon('down', 22)}</button>
-      <div class="fm-np-grid">
+      <div class="fm-np-grid tab-${this.npTab}">
         <div class="fm-np-left">
           <div class="fm-disc ${s.paused ? '' : 'spin'}"><div class="vinyl" style="--art:url('${esc(t.art)}')"></div>${this.art(t, 'xl')}</div>
           <h2>${esc(t.title)}</h2>
@@ -462,7 +539,7 @@ const FM = {
           <div class="fm-ctl big">
             <button class="icon-btn" data-a="like">${icon(this.liked.has(t.id) ? 'heartFill' : 'heart', 22)}</button>
             <button class="icon-btn" data-a="prev">${icon('prev', 24)}</button>
-            <button class="fm-play big" data-a="toggle">${icon(s.paused ? 'play' : 'pause', 26)}</button>
+            <button class="fm-play big" data-a="toggle">${icon(s.paused || this.needTap ? 'play' : 'pause', 26)}</button>
             <button class="icon-btn" data-a="next">${icon('skip', 24)}</button>
             <button class="icon-btn" data-a="more">${icon('dots', 22)}</button>
           </div>
@@ -554,7 +631,7 @@ const FM = {
         <span class="fm-status ${this.live(this.st) ? 'live' : ''}">${this.live(this.st) ? '<span class="eq mini"><i></i><i></i><i></i></span>' : icon('radio', 13)} ${esc(tuned)}</span>
       </div>
       <form class="fm-search" id="fmSearch">${icon('search', 17)}
-        <input id="fmQ" placeholder="Songs, artists, or paste a YouTube / SoundCloud link" value="${esc(this.query)}" autocomplete="off">
+        <input id="fmQ" placeholder="Songs, artists, or paste a link or playlist" value="${esc(this.query)}" autocomplete="off" enterkeyhint="search">
         ${this.searching ? '<span class="fm-spin"></span>' : '<span class="kbd">Enter</span>'}
       </form>
       <div class="fm-tabbar">
@@ -580,10 +657,72 @@ const FM = {
     if (this.open) this.renderView();
   },
   renderResults(body) {
-    if (this.searching) { body.innerHTML = `<div class="fm-loading">${Array.from({ length: 6 }, () => '<div class="fm-skel"></div>').join('')}</div>`; return; }
-    if (!this.results.length) { body.innerHTML = `<div class="fm-empty">${this.query ? 'Nothing found. Try another search or paste a link.' : 'Search for anything.'}</div>`; return; }
-    body.innerHTML = `<div class="fm-list">${this.results.map((t, i) => this.row(t, i, 'search')).join('')}</div>`;
-    this.wireRows(body, { search: this.results });
+    const pl = this.isPlaylistLink(this.query);
+    const banner = pl ? `<div class="fm-plbanner">
+        <span class="fm-plbanner-ic">${icon('list', 20)}</span>
+        <div><b>That’s a playlist</b><span>${this.srcBadge(this.srcOfUrl(this.query))} Import it into your library and keep it synced.</span></div>
+        <button class="btn btn-primary" id="fmImpQ" ${this.importing ? 'disabled' : ''}>${this.importing ? '<span class="fm-spin"></span> Importing…' : `${icon('importPl', 14)} Import as playlist`}</button>
+      </div>` : '';
+    const wireBanner = () => { const b = $('#fmImpQ'); if (b) b.onclick = () => this.importPlaylist(this.query); };
+    if (this.searching) { body.innerHTML = banner + `<div class="fm-loading">${Array.from({ length: 6 }, () => '<div class="fm-skel"></div>').join('')}</div>`; return wireBanner(); }
+    if (!this.results.length) { body.innerHTML = banner + `<div class="fm-empty">${this.query ? (pl ? 'Couldn’t preview the tracks here, but you can still try importing it.' : 'Nothing found. Try another search or paste a link.') : 'Search for anything.'}</div>`; return wireBanner(); }
+    body.innerHTML = banner + `${pl ? `<h3 class="fm-h">In this playlist <button class="fm-link" id="fmPlayRes">${icon('play', 12)} Play all</button></h3>` : ''}<div class="fm-list">${this.results.map((t, i) => this.row(t, i, pl ? 'searchpl' : 'search')).join('')}</div>`;
+    wireBanner();
+    $('#fmPlayRes') && ($('#fmPlayRes').onclick = () => this.playList(this.results));
+    this.wireRows(body, { search: this.results, searchpl: this.results });
+  },
+  /** Import a playlist link into the library. Resolves to the new playlist (or null). */
+  async importPlaylist(url) {
+    if (this.importing) return null;
+    this.importing = true;
+    if (this.open && this.tab === 'search') this.renderView();
+    toast('Importing playlist… big ones can take a minute');
+    let r = null;
+    try {
+      r = await api('/api/fm/playlists/import', { method: 'POST', body: { url } });
+      toast(`Imported ${r.name} · ${r.count} songs`);
+    } catch (e) { toast(e.message, 4500); }
+    this.importing = false;
+    await this.loadLibrary();
+    if (r) await this.openPlaylist(r.id);
+    else if (this.open && this.tab === 'search') this.renderView();
+    return r;
+  },
+  importSheet() {
+    sheet(`<h3>Import a playlist</h3>
+      <p class="sub">Paste a playlist link. It stays linked to the original, so you can sync it whenever it changes.</p>
+      <form id="f" class="fm-imp">
+        <input class="input" id="u" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://music.youtube.com/playlist?list=…">
+        <div class="fm-imp-srcs">${this.srcBadge('ytmusic')} playlists &amp; albums ${this.srcBadge('youtube')} playlists ${this.srcBadge('soundcloud')} sets &amp; likes</div>
+        <div class="err" id="err"></div>
+        <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary" id="go">${icon('importPl', 14)} Import</button></div>
+      </form>`, (el) => {
+      const inp = $('#u', el), go = $('#go', el), err = $('#err', el);
+      inp.oninput = () => { err.textContent = ''; };
+      $('#f', el).onsubmit = async (e) => {
+        e.preventDefault();
+        const url = inp.value.trim();
+        if (!this.isPlaylistLink(url)) { err.textContent = 'That doesn’t look like a playlist link. Try a YouTube / YT Music playlist or album, or a SoundCloud set.'; return; }
+        go.disabled = true; inp.disabled = true;
+        go.innerHTML = '<span class="fm-spin"></span> Importing…';
+        err.textContent = '';
+        try {
+          const r = await api('/api/fm/playlists/import', { method: 'POST', body: { url } });
+          closeScrim(); toast(`Imported ${r.name} · ${r.count} songs`);
+          await this.loadLibrary(); this.openPlaylist(r.id);
+        } catch (x) {
+          if (!el.isConnected) return toast(x.message, 4500);
+          err.textContent = x.message; go.disabled = false; inp.disabled = false; go.innerHTML = `${icon('importPl', 14)} Import`;
+        }
+      };
+    });
+  },
+  async openPlaylist(id) {
+    const p = await api(`/api/fm/playlists/${id}`).catch((e) => { toast(e.message); return null; });
+    if (!p) return;
+    this.playlist = p; this.tab = 'playlist';
+    if (!this.open) this.show(); else this.renderView();
+    $('#fmBody')?.scrollTo(0, 0);
   },
   renderForYou(body) {
     const L = this.lib || { history: [], likes: [] };
@@ -619,30 +758,106 @@ const FM = {
   renderLibrary(body) {
     const L = this.lib || { likes: [], playlists: [] };
     body.innerHTML = `
+      <h3 class="fm-h first">Playlists <button class="fm-link" id="fmImpPl2">${icon('importPl', 13)} Import playlist</button></h3>
       <div class="fm-libgrid">
         <button class="fm-pl liked" data-liked>${icon('heartFill', 26)}<b>Liked songs</b><span>${L.likes.length} songs</span></button>
-        ${L.playlists.map((p) => `<button class="fm-pl" data-pl="${p.id}">${this.art(p, 'sq')}<b>${esc(p.name)}</b><span>${p.count} songs</span></button>`).join('')}
+        ${L.playlists.map((p) => `<button class="fm-pl" data-pl="${p.id}">${this.art(p, 'sq')}<b>${esc(p.name)}</b><span>${p.source_url ? `${icon('sync', 11)} ` : ''}${p.count} songs</span></button>`).join('')}
+        <button class="fm-pl add" id="fmImpPl">${icon('importPl', 26)}<b>Import playlist</b><span>YouTube, YT Music, SoundCloud</span></button>
         <button class="fm-pl add" id="fmNewPl">${icon('plus', 26)}<b>New playlist</b><span>&nbsp;</span></button>
       </div>
       <h3 class="fm-h">Liked songs ${L.likes.length ? `<button class="fm-link" id="fmPlayLiked">${icon('play', 12)} Play all</button>` : ''}</h3>
       <div class="fm-list">${L.likes.map((t, i) => this.row(t, i, 'likes')).join('') || '<div class="fm-empty">Hit the heart on any song and it lands here.</div>'}</div>`;
     $('#fmNewPl').onclick = () => this.newPlaylist();
+    $('#fmImpPl').onclick = $('#fmImpPl2').onclick = () => this.importSheet();
     $('#fmPlayLiked') && ($('#fmPlayLiked').onclick = () => this.play(L.likes[0], L.likes.slice(1)));
-    $$('[data-pl]', body).forEach((b) => b.onclick = async () => {
-      this.playlist = await api(`/api/fm/playlists/${b.dataset.pl}`).catch(() => null);
-      if (this.playlist) { this.tab = 'playlist'; this.renderView(); }
-    });
+    $$('[data-pl]', body).forEach((b) => b.onclick = () => this.openPlaylist(b.dataset.pl));
     $('[data-liked]', body).onclick = () => $('#fmPlayLiked')?.scrollIntoView({ behavior: 'smooth' });
     this.wireRows(body, { likes: L.likes });
   },
   renderPlaylist(body) {
     const p = this.playlist; if (!p) { this.tab = 'library'; return this.renderView(); }
-    body.innerHTML = `<div class="fm-plhead">${this.art(p.tracks[0] || {}, 'xl')}<div><small>Playlist</small><h2>${esc(p.name)}</h2><span>${p.tracks.length} songs</span>
-      <div class="fm-plbtns">${p.tracks.length ? `<button class="btn btn-primary" id="fmPlPlay">${icon('play', 14)} Play</button>` : ''}<button class="btn btn-secondary" id="fmPlBack">Back</button></div></div></div>
-      <div class="fm-list">${p.tracks.map((t, i) => this.row(t, i, 'pl')).join('') || '<div class="fm-empty">Empty. Add songs from the ⋯ menu on any track.</div>'}</div>`;
+    const shared = this.shared(), ch = S.channel && channel(S.channel), syncing = this.syncingId === p.id;
+    const mins = Math.round(p.tracks.reduce((a, t) => a + (t.duration || 0), 0) / 60);
+    const len = mins ? ` · ${mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`}` : '';
+    const has = p.tracks.length > 0;
+    body.innerHTML = `
+      <button class="fm-back" id="fmPlBack">${icon('chevron', 14)} Library</button>
+      <div class="fm-plhead">${this.art(p.tracks[0] || {}, 'xl')}<div class="fm-plinfo">
+        <small>${p.source_url ? 'Synced playlist' : 'Playlist'}</small>
+        <h2>${esc(p.name)}</h2>
+        <span class="fm-plmeta">${p.tracks.length} songs${len}</span>
+        ${p.source_url ? `<span class="fm-plsrc">${this.srcBadge(this.srcOfUrl(p.source_url))}
+          <a href="${esc(p.source_url)}" target="_blank" rel="noopener noreferrer" title="Open the original">${icon('ext', 12)} Source</a>
+          <span class="fm-synced">${syncing ? 'Syncing…' : `Synced ${this.ago(p.synced_at)}`}</span></span>` : ''}
+        <div class="fm-plbtns">
+          ${has ? `<button class="btn btn-primary" id="fmPlPlay" title="${shared ? `Plays on ${esc(this.label(this.key))} for everyone tuned in` : 'Play'}">${icon('play', 14)} ${shared ? 'Play for everyone' : 'Play'}</button>
+          <button class="btn btn-secondary fm-sq" id="fmPlShuf" title="Shuffle play">${icon('shuffle', 15)}<span>Shuffle</span></button>` : ''}
+          ${p.source_url ? `<button class="btn btn-secondary fm-sq" id="fmPlSync" ${syncing ? 'disabled' : ''} title="Sync with the original">${syncing ? '<span class="fm-spin"></span>' : icon('sync', 15)}<span>${syncing ? 'Syncing' : 'Sync'}</span></button>` : ''}
+          <button class="btn btn-secondary fm-sq fm-icon-only" id="fmPlMore" title="More">${icon('dots', 16)}</button>
+        </div>
+        ${has && shared ? `<p class="fm-plnote">${icon('radio', 12)} On ${esc(this.label(this.key))} · ${(this.st?.listeners || []).length} tuned in. <button class="fm-link inline" id="fmPlMe">Play just for me</button></p>`
+          : has && ch && this.key !== `c:${ch.id}` ? `<p class="fm-plnote">${icon('radio', 12)} <button class="fm-link inline" id="fmPlCh">Play for everyone in #${esc(ch.name)}</button></p>` : ''}
+      </div></div>
+      <div class="fm-list">${p.tracks.map((t, i) => this.row(t, i, 'pl')).join('') || `<div class="fm-empty">${p.source_url ? 'Nothing here yet. Hit Sync to pull the tracks in.' : 'Empty. Add songs from the ⋯ menu on any track.'}</div>`}</div>`;
     $('#fmPlBack').onclick = () => { this.tab = 'library'; this.renderView(); };
-    $('#fmPlPlay') && ($('#fmPlPlay').onclick = () => this.play(p.tracks[0], p.tracks.slice(1)));
+    const on = (id, fn) => { const b = $(id, body); if (b) b.onclick = fn; };
+    on('#fmPlPlay', () => this.playList(p.tracks));
+    on('#fmPlShuf', () => this.playList(p.tracks, { shuffle: true }));
+    on('#fmPlSync', () => this.syncPlaylist(p.id));
+    on('#fmPlMe', () => this.playList(p.tracks, { key: this.myKey() }));
+    on('#fmPlCh', () => this.playList(p.tracks, { key: `c:${ch.id}` }));
+    on('#fmPlMore', (e) => this.playlistMenu(e.currentTarget, p));
     this.wireRows(body, { pl: p.tracks });
+  },
+  async syncPlaylist(id) {
+    if (this.syncingId) return;
+    this.syncingId = id;
+    if (this.open && this.tab === 'playlist') this.renderView();
+    try {
+      const r = await api(`/api/fm/playlists/${id}/sync`, { method: 'POST' });
+      const bits = [r.added && `${r.added} new`, r.removed && `${r.removed} removed`].filter(Boolean);
+      toast(bits.length ? `Synced · ${bits.join(', ')}` : 'Already up to date');
+    } catch (e) { toast(e.message, 4500); }
+    this.syncingId = null;
+    const p = await api(`/api/fm/playlists/${id}`).catch(() => null);
+    if (p && this.playlist?.id === id) this.playlist = p;
+    this.loadLibrary();
+    if (this.open && this.tab === 'playlist') this.renderView();
+  },
+  playlistMenu(anchor, p) {
+    const m = this.menu(anchor, `
+      ${p.tracks.length ? `<div class="mi" data-a="queue">${icon('queue', 16)} Add all to queue</div><hr>` : ''}
+      <div class="mi" data-a="rename">${icon('pencil', 16)} Rename…</div>
+      ${p.source_url ? `<div class="mi" data-a="copy">${icon('link', 16)} Copy source link</div>` : ''}
+      <hr><div class="mi danger" data-a="del">${icon('trash', 16)} Delete playlist</div>`);
+    m.onclick = async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      m.remove();
+      if (a === 'queue') { await this.ensureTuned(); send({ t: 'fm.enqueue', key: this.key || 'me', tracks: p.tracks.slice(0, 200) }); toast(`Queued ${Math.min(200, p.tracks.length)} songs`); }
+      if (a === 'copy') { navigator.clipboard?.writeText(p.source_url).then(() => toast('Link copied'), () => toast(p.source_url)); }
+      if (a === 'rename') sheet(`<h3>Rename playlist</h3><form id="f"><input class="input" id="n" maxlength="60" value="${esc(p.name)}"><div class="err" id="err"></div>
+          <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary">Save</button></div></form>`, (el) => {
+          $('#n', el).select();
+          $('#f', el).onsubmit = async (ev) => {
+            ev.preventDefault();
+            try {
+              const r = await api(`/api/fm/playlists/${p.id}`, { method: 'PATCH', body: { name: $('#n', el).value } });
+              closeScrim(); if (this.playlist?.id === p.id) this.playlist.name = r.name;
+              this.loadLibrary(); this.renderView();
+            } catch (x) { $('#err', el).textContent = x.message; }
+          };
+        });
+      if (a === 'del') sheet(`<h3>Delete “${esc(p.name)}”?</h3><p class="sub">${p.tracks.length} songs. ${p.source_url ? 'The original stays where it is; you can import it again any time.' : 'This can’t be undone.'}</p>
+          <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary fm-danger" id="del">Delete</button></div>`, (el) => {
+          $('#del', el).onclick = async () => {
+            try {
+              await api(`/api/fm/playlists/${p.id}`, { method: 'DELETE' });
+              closeScrim(); toast('Playlist deleted');
+              this.playlist = null; this.tab = 'library'; this.loadLibrary(); this.renderView();
+            } catch (x) { toast(x.message); }
+          };
+        });
+    };
   },
 
   // ================================================================ previews (30 s clips, Deezer)

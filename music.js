@@ -13,7 +13,12 @@ const { Readable } = require('node:stream');
 
 const UA = 'Frequency/0.1 (self-hosted music for friends)';
 
-module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTeam, conns, emit, broadcastTeam }) {
+// Factory options:
+//   db, dataDir, now, q, teamsFor, conns, emit, broadcastTeam   (as before)
+//   channelAccess(userId, channelId) -> boolean   who may see a channel (team channels and DMs)
+//   broadcastChannel(channelId, obj)              send obj to everyone who can see that channel
+//   channelTeam(channelId)                        still accepted; only used as a fallback when the two above are missing
+module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTeam, channelAccess, broadcastChannel, conns, emit, broadcastTeam }) {
   const CACHE = path.join(dataDir, 'cache');
   fs.mkdirSync(CACHE, { recursive: true });
   const CACHE_BYTES = Number(process.env.CACHE_GB || 20) * 1024 ** 3;
@@ -32,6 +37,12 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
     track_id TEXT NOT NULL, pos REAL NOT NULL, PRIMARY KEY (playlist_id, track_id));
   CREATE TABLE IF NOT EXISTS lyrics (track_id TEXT PRIMARY KEY, synced TEXT, plain TEXT, fetched_at INTEGER NOT NULL);
   `);
+  // migration: playlists imported from YouTube / YT Music / SoundCloud remember where they came from
+  {
+    const cols = new Set(db.prepare('PRAGMA table_info(playlists)').all().map((c) => c.name));
+    if (!cols.has('source_url')) db.exec('ALTER TABLE playlists ADD COLUMN source_url TEXT');
+    if (!cols.has('synced_at')) db.exec('ALTER TABLE playlists ADD COLUMN synced_at INTEGER');
+  }
 
   // ------------------------------------------------------------ yt-dlp
   let ytdlpOk = null;
@@ -72,7 +83,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       artist, duration: Math.round(e.duration || 0), art: bestThumb(e, id) };
   }
   const upsert = q(`INSERT INTO tracks (id, src, url, title, artist, duration, art, added_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET title = excluded.title, artist = CASE WHEN excluded.artist != '' THEN excluded.artist ELSE tracks.artist END,
+    ON CONFLICT(id) DO UPDATE SET title = CASE WHEN excluded.title != 'Untitled' THEN excluded.title ELSE tracks.title END, artist = CASE WHEN excluded.artist != '' THEN excluded.artist ELSE tracks.artist END,
     duration = CASE WHEN excluded.duration > 0 THEN excluded.duration ELSE tracks.duration END,
     art = CASE WHEN excluded.art != '' THEN excluded.art ELSE tracks.art END`);
   function saveTrack(t) {
@@ -124,8 +135,94 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       return [fromEntry(j, src)].filter(Boolean);
     }
     const j = await ytJson(['--flat-playlist', '--playlist-end', '100', url], 30000);
-    if (j.entries) return j.entries.map((e) => fromEntry(e, src)).filter(Boolean);
+    if (j.entries) return j.entries.filter((e) => e && !/^\[(private|deleted|unavailable)( video)?\]$/i.test(String(e.title || ''))).map((e) => fromEntry(e, src)).filter(Boolean);
     return [fromEntry(j, src)].filter(Boolean);
+  }
+
+  // ------------------------------------------------------------ playlists from links (YouTube, YT Music, SoundCloud)
+  const PL_MAX = 500;
+  /** A cleaned, canonical playlist URL, or null if this isn't a playlist link we accept. Only YouTube/SoundCloud hosts (SSRF guard). */
+  function playlistUrl(raw) {
+    let u;
+    try { u = new URL(String(raw || '').trim()); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const host = u.hostname.toLowerCase();
+    if (!/(^|\.)(youtube\.com|youtu\.be|soundcloud\.com)$/.test(host)) return null;
+    if (/soundcloud\.com$/.test(host)) {
+      const parts = u.pathname.split('/').filter(Boolean);
+      if (!parts.length || !/^[\w-]+$/.test(parts[0])) return null;
+      // /user/sets/name, /user/likes, /user/tracks, /user/popular-tracks
+      if ((parts[1] === 'sets' && parts[2] && parts.length <= 4) || (parts.length === 2 && /^(likes|tracks|popular-tracks|reposts)$/.test(parts[1]))) {
+        return { url: `https://soundcloud.com/${parts.map(encodeURIComponent).join('/')}`, src: 'soundcloud' };
+      }
+      return null;
+    }
+    const music = /^music\.youtube\.com$/.test(host);
+    const src = music ? 'ytmusic' : 'youtube';
+    const list = u.searchParams.get('list');
+    if (list && /^[\w-]{10,64}$/.test(list)) {
+      // mixes (RD…) only resolve from a watch URL; everything else is a normal playlist
+      if (/^RD/.test(list)) { const v = u.searchParams.get('v'); return /^[\w-]{11}$/.test(v || '') ? { url: `https://www.youtube.com/watch?v=${v}&list=${list}`, src } : null; }
+      return { url: `https://${music ? 'music' : 'www'}.youtube.com/playlist?list=${list}`, src };
+    }
+    const b = music && u.pathname.match(/^\/browse\/([\w-]{6,80})$/);
+    if (b) return { url: `https://music.youtube.com/browse/${b[1]}`, src };
+    return null;
+  }
+  const friendly = (e) => (/not available \(ENOENT/.test(e.message) ? 'Playlist import needs yt-dlp installed on the server.' : e.message.replace(/^ERROR:\s*/, ''));
+  /** Fetch a playlist's title and tracks (in source order, deduped). */
+  async function fetchPlaylist(raw) {
+    const pl = playlistUrl(raw);
+    if (!pl) throw Object.assign(new Error('That isn’t a playlist link. Paste a YouTube or YouTube Music playlist/album, or a SoundCloud set or likes page.'), { status: 400 });
+    let j;
+    try { j = await ytJson(['--flat-playlist', '--playlist-end', String(PL_MAX), '--', pl.url], 120000); }
+    catch (e) { throw Object.assign(new Error(friendly(e)), { status: ytdlpOk === false ? 503 : 502 }); }
+    const seen = new Set();
+    const tracks = (j.entries || [])
+      .filter((e) => e && !/^\[(private|deleted|unavailable)( video)?\]$/i.test(String(e.title || '')))
+      .map((e) => fromEntry(e, pl.src)).filter(Boolean).map(saveTrack).filter(Boolean)
+      .filter((t) => !seen.has(t.id) && seen.add(t.id)).slice(0, PL_MAX);
+    if (!tracks.length) throw Object.assign(new Error('Found that playlist, but there were no playable tracks in it.'), { status: 422 });
+    const name = String(j.title || j.playlist_title || '').replace(/^(Album|Playlist)\s*[-–:]\s*/i, '').trim().slice(0, 60) || 'Imported playlist';
+    return { url: pl.url, name, tracks };
+  }
+  const importing = new Set();
+  async function importPlaylist(userId, raw) {
+    if (importing.has(userId)) throw Object.assign(new Error('Already importing a playlist, hang on.'), { status: 429 });
+    importing.add(userId);
+    try {
+      const f = await fetchPlaylist(raw);
+      const r = q('INSERT INTO playlists (user_id, name, created_at, source_url, synced_at) VALUES (?, ?, ?, ?, ?)').run(userId, f.name, now(), f.url, now());
+      const id = Number(r.lastInsertRowid);
+      setPlaylistTracks(id, f.tracks.map((t) => t.id));
+      return { id, name: f.name, count: f.tracks.length, source_url: f.url };
+    } finally { importing.delete(userId); }
+  }
+  /** Make playlist `id` contain exactly `ids`, in that order. Returns { added, removed }. */
+  function setPlaylistTracks(id, ids) {
+    const before = new Set(q('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?').all(id).map((r) => r.track_id));
+    const want = new Set(ids);
+    db.exec('BEGIN');
+    try {
+      const del = q('DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?');
+      for (const t of before) if (!want.has(t)) del.run(id, t);
+      const put = q('INSERT INTO playlist_tracks (playlist_id, track_id, pos) VALUES (?, ?, ?) ON CONFLICT(playlist_id, track_id) DO UPDATE SET pos = excluded.pos');
+      ids.forEach((t, i) => put.run(id, t, i + 1));
+      db.exec('COMMIT');
+    } catch (e) { db.exec('ROLLBACK'); throw e; }
+    return { added: ids.filter((t) => !before.has(t)).length, removed: [...before].filter((t) => !want.has(t)).length };
+  }
+  const syncing = new Set();
+  async function syncPlaylist(pl) {
+    if (!pl.source_url) throw Object.assign(new Error('This playlist wasn’t imported from a link, so there’s nothing to sync.'), { status: 400 });
+    if (syncing.has(pl.id)) throw Object.assign(new Error('Already syncing.'), { status: 429 });
+    syncing.add(pl.id);
+    try {
+      const f = await fetchPlaylist(pl.source_url);
+      const d = setPlaylistTracks(pl.id, f.tracks.map((t) => t.id));
+      q('UPDATE playlists SET synced_at = ? WHERE id = ?').run(now(), pl.id);
+      return { ...d, count: f.tracks.length, synced_at: now() };
+    } finally { syncing.delete(pl.id); }
   }
 
   // ------------------------------------------------------------ streaming + cache
@@ -301,7 +398,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       WHERE l.user_id = ? ORDER BY l.at DESC LIMIT 500`).all(userId);
     const history = q(`SELECT t.id, t.src, t.url, t.title, t.artist, t.duration, t.art, MAX(h.at) AS last FROM history h JOIN tracks t ON t.id = h.track_id
       WHERE h.user_id = ? GROUP BY t.id ORDER BY last DESC LIMIT 24`).all(userId);
-    const playlists = q(`SELECT p.id, p.name, COUNT(pt.track_id) AS count,
+    const playlists = q(`SELECT p.id, p.name, p.source_url, p.synced_at, COUNT(pt.track_id) AS count,
       (SELECT t.art FROM playlist_tracks x JOIN tracks t ON t.id = x.track_id WHERE x.playlist_id = p.id ORDER BY x.pos LIMIT 1) AS art
       FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id WHERE p.user_id = ? GROUP BY p.id ORDER BY p.created_at DESC`).all(userId);
     return { likes, history, playlists };
@@ -330,14 +427,23 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
   const position = (r) => (r.paused ? r.pausedPos : ((now() - r.startedAt) / 1000) * r.rate);
   function canAccess(userId, key) {
     const m = /^(u|c):(\d+)$/.exec(String(key)); if (!m) return false;
-    const mine = new Set(teamsFor(userId).map((t) => t.id));
-    if (m[1] === 'c') return mine.has(channelTeam(Number(m[2])));
+    if (m[1] === 'c') {
+      if (typeof channelAccess === 'function') return !!channelAccess(userId, Number(m[2]));
+      const t = typeof channelTeam === 'function' ? channelTeam(Number(m[2])) : null; // fallback until DMs are wired
+      return t != null && teamsFor(userId).some((x) => x.id === t);
+    }
     if (Number(m[2]) === userId) return true;
+    const mine = new Set(teamsFor(userId).map((t) => t.id));
     return teamsFor(Number(m[2])).some((t) => mine.has(t.id));
   }
-  function teamsOfRoom(r) {
-    if (r.kind === 'channel') { const t = channelTeam(r.channelId); return t ? [t] : []; }
-    return teamsFor(r.ownerId).map((t) => t.id);
+  function broadcastSummary(r, sum) {
+    if (r.kind === 'channel') {
+      if (typeof broadcastChannel === 'function') return broadcastChannel(r.channelId, sum);
+      const t = typeof channelTeam === 'function' ? channelTeam(r.channelId) : null; // fallback
+      if (t != null) broadcastTeam(t, sum);
+      return;
+    }
+    for (const t of teamsFor(r.ownerId)) broadcastTeam(t.id, sum);
   }
   const listenerUsers = (r) => [...new Set([...r.listeners].map((cid) => conns.get(cid)?.user.id).filter(Boolean))];
   function snapshot(r) {
@@ -351,8 +457,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
   function push(r) {
     const snap = JSON.stringify({ t: 'fm.state', state: snapshot(r) });
     for (const cid of r.listeners) { const c = conns.get(cid); if (c && c.ws.readyState === 1) c.ws.send(snap); }
-    const sum = { t: 'fm.onair', room: summary(r) };
-    for (const teamId of teamsOfRoom(r)) broadcastTeam(teamId, sum);
+    broadcastSummary(r, { t: 'fm.onair', room: summary(r) });
   }
   function start(r, track) {
     if (r.current) { r.prev.push(r.current); if (r.prev.length > 50) r.prev.shift(); }
@@ -481,16 +586,42 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
         const r = q('INSERT INTO playlists (user_id, name, created_at) VALUES (?, ?, ?)').run(me.id, name, now());
         return json(res, 200, { id: Number(r.lastInsertRowid), name }), true;
       }
-      if ((m = p.match(/^\/api\/fm\/playlists\/(\d+)(\/tracks)?$/))) {
-        const pl = q('SELECT id, name, user_id FROM playlists WHERE id = ?').get(Number(m[1]));
+      if (p === '/api/fm/playlists/import' && req.method === 'POST') {
+        const raw = String((await readJson(req)).url || '').slice(0, 1000);
+        try { return json(res, 200, await importPlaylist(me.id, raw)), true; }
+        catch (e) { return json(res, e.status || 502, { error: e.message }), true; }
+      }
+      if ((m = p.match(/^\/api\/fm\/playlists\/(\d+)(\/tracks|\/sync)?$/))) {
+        const pl = q('SELECT id, name, user_id, source_url, synced_at FROM playlists WHERE id = ?').get(Number(m[1]));
         if (!pl || pl.user_id !== me.id) return json(res, 404, { error: 'No such playlist.' }), true;
+        if (m[2] === '/sync') {
+          if (req.method !== 'POST') return json(res, 405, { error: 'Use POST.' }), true;
+          try { return json(res, 200, await syncPlaylist(pl)), true; }
+          catch (e) { return json(res, e.status || 502, { error: e.message }), true; }
+        }
         if (!m[2] && req.method === 'GET') {
           const tracks = q(`SELECT t.id, t.src, t.url, t.title, t.artist, t.duration, t.art FROM playlist_tracks x JOIN tracks t ON t.id = x.track_id
             WHERE x.playlist_id = ? ORDER BY x.pos`).all(pl.id);
-          return json(res, 200, { id: pl.id, name: pl.name, tracks }), true;
+          return json(res, 200, { id: pl.id, name: pl.name, source_url: pl.source_url || null, synced_at: pl.synced_at || null, tracks }), true;
         }
-        if (!m[2] && req.method === 'DELETE') { q('DELETE FROM playlists WHERE id = ?').run(pl.id); return json(res, 200, { ok: true }), true; }
-        if (m[2] && req.method === 'POST') {
+        if (!m[2] && req.method === 'DELETE') { q('DELETE FROM playlist_tracks WHERE playlist_id = ?').run(pl.id); q('DELETE FROM playlists WHERE id = ?').run(pl.id); return json(res, 200, { ok: true }), true; }
+        if (!m[2] && req.method === 'PATCH') {
+          // rename and/or reorder: { name?, order?: [trackId, …] } (order must list exactly the playlist's tracks)
+          const b = await readJson(req);
+          if (b.name !== undefined) {
+            const name = String(b.name || '').trim().slice(0, 60);
+            if (!name) return json(res, 400, { error: 'Name the playlist.' }), true;
+            q('UPDATE playlists SET name = ? WHERE id = ?').run(name, pl.id);
+          }
+          if (Array.isArray(b.order)) {
+            const have = new Set(q('SELECT track_id FROM playlist_tracks WHERE playlist_id = ?').all(pl.id).map((r) => r.track_id));
+            const order = [...new Set(b.order.map(String))];
+            if (order.length !== have.size || !order.every((t) => have.has(t))) return json(res, 400, { error: 'Order must list every track in the playlist once.' }), true;
+            setPlaylistTracks(pl.id, order);
+          }
+          return json(res, 200, { ok: true, name: q('SELECT name FROM playlists WHERE id = ?').get(pl.id).name }), true;
+        }
+        if (m[2] === '/tracks' && req.method === 'POST') {
           const b = await readJson(req);
           const list = (Array.isArray(b.tracks) ? b.tracks : [b.track]).map(saveTrack).filter(Boolean);
           let pos = (q('SELECT MAX(pos) AS m FROM playlist_tracks WHERE playlist_id = ?').get(pl.id)?.m || 0);
@@ -498,7 +629,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
           for (const t of list) ins.run(pl.id, t.id, ++pos);
           return json(res, 200, { ok: true, added: list.length }), true;
         }
-        if (m[2] && req.method === 'DELETE') {
+        if (m[2] === '/tracks' && req.method === 'DELETE') {
           q('DELETE FROM playlist_tracks WHERE playlist_id = ? AND track_id = ?').run(pl.id, String(url.searchParams.get('track')));
           return json(res, 200, { ok: true }), true;
         }
@@ -519,5 +650,5 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       key: r.key, canTune: !!viewerId && canAccess(viewerId, r.key) };
   }
 
-  return { route, handleWs, untune, onAir, likedIds: (userId) => q('SELECT track_id FROM likes WHERE user_id = ?').all(userId).map((r) => r.track_id) };
+  return { route, handleWs, untune, onAir, playlistUrl, likedIds: (userId) => q('SELECT track_id FROM likes WHERE user_id = ?').all(userId).map((r) => r.track_id) };
 };

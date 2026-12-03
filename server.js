@@ -53,6 +53,31 @@ CREATE TABLE IF NOT EXISTS reactions (
     if (!have.has(col)) db.exec(`ALTER TABLE users ADD COLUMN ${col} ${type}`);
   }
 }
+// DMs, uploads and attachments (add-only migrations: safe on existing databases)
+{
+  const cols = (t) => new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name));
+  if (!cols('channels').has('kind')) db.exec(`ALTER TABLE channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'`);
+  if (!cols('messages').has('files')) db.exec(`ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT ''`);
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS dm_members (
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    last_read INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (channel_id, user_id));
+  CREATE INDEX IF NOT EXISTS dm_members_by_user ON dm_members(user_id);
+  CREATE TABLE IF NOT EXISTS uploads (
+    id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
+    file TEXT NOT NULL, w INTEGER DEFAULT 0, h INTEGER DEFAULT 0, created_at INTEGER NOT NULL);`);
+}
+// DM channels need a team row to satisfy the channels.team_id foreign key; this hidden one never has members.
+const DM_TEAM = (() => {
+  const t = db.prepare(`SELECT id FROM teams WHERE invite_code = '__dm__'`).get();
+  if (t) return t.id;
+  return Number(db.prepare(`INSERT INTO teams (name, invite_code, color, created_by, created_at) VALUES ('Direct messages', '__dm__', '#000', 0, ?)`).run(Date.now()).lastInsertRowid);
+})();
+const UPLOADS = path.join(DATA_DIR, 'uploads');
+fs.mkdirSync(UPLOADS, { recursive: true });
+const UPLOAD_BYTES = Number(process.env.UPLOAD_MB || 25) * 1024 * 1024;
+
 const RESERVED = new Set(['app', 'signup', 'login', 'join', 'api', 'ws', 'css', 'js', 'assets', 'auth', 'settings', 'admin', 'help', 'docs',
   'about', 'static', 'frequency', 'favicon', 'u', 'me', 'team', 'teams', 'here', 'everyone', 'channel', 'root', 'support', 'privacy', 'terms']);
 
@@ -108,6 +133,30 @@ function channelTeam(channelId) {
   const c = q('SELECT team_id FROM channels WHERE id = ?').get(channelId);
   return c ? c.team_id : null;
 }
+const channelInfo = (id) => q('SELECT id, team_id, kind FROM channels WHERE id = ?').get(Number(id)) || null;
+const dmMembers = (channelId) => q('SELECT user_id FROM dm_members WHERE channel_id = ?').all(channelId).map((r) => r.user_id);
+/** Can this user see this channel? Team channels: team members. DMs: the people in it. */
+function channelAccess(userId, channelId) {
+  const c = channelInfo(channelId);
+  if (!c) return false;
+  if (c.kind === 'dm') return !!q('SELECT 1 FROM dm_members WHERE channel_id = ? AND user_id = ?').get(c.id, userId);
+  return isMember(c.team_id, userId);
+}
+function sharesTeam(a, b) {
+  return !!q('SELECT 1 FROM team_members x JOIN team_members y ON x.team_id = y.team_id WHERE x.user_id = ? AND y.user_id = ?').get(a, b);
+}
+function dmShape(channelId, userId) {
+  const members = q(`SELECT u.id, u.handle, u.name, u.color, u.status, u.avatar_url, u.github FROM dm_members d JOIN users u ON u.id = d.user_id
+    WHERE d.channel_id = ?`).all(channelId).map((u) => ({ ...publicUser(u), online: onlineUsers.has(u.id) }));
+  const last = q('SELECT body, files, user_id, created_at FROM messages WHERE channel_id = ? ORDER BY id DESC LIMIT 1').get(channelId);
+  const me = q('SELECT last_read FROM dm_members WHERE channel_id = ? AND user_id = ?').get(channelId, userId);
+  const unread = q('SELECT COUNT(*) AS n FROM messages WHERE channel_id = ? AND created_at > ? AND user_id != ?').get(channelId, me?.last_read || 0, userId).n;
+  return { id: channelId, members, unread,
+    last: last ? { body: last.body || (last.files ? '📎 Attachment' : ''), userId: last.user_id, at: last.created_at } : null };
+}
+function uploadShape(u) {
+  return { id: u.id, name: u.name, mime: u.mime, size: u.size, w: u.w || 0, h: u.h || 0, url: `/files/${u.id}/${encodeURIComponent(u.name)}` };
+}
 function createTeam(name, userId) {
   const r = q('INSERT INTO teams (name, invite_code, color, created_by, created_at) VALUES (?, ?, ?, ?, ?)')
     .run(name, inviteCode(), COLORS[Math.floor(Math.random() * COLORS.length)], userId, now());
@@ -137,9 +186,11 @@ function messagesPage(channelId, before, limit = 60) {
   const reacts = reactionsFor(rows.map((r) => r.id));
   return rows.map((r) => shapeMessage(r, reacts[r.id]));
 }
-const shapeMessage = (r, reactions = {}) => ({
-  id: r.id, channelId: r.channel_id, userId: r.user_id, body: r.body, kind: r.kind, at: r.created_at, reactions,
-});
+const shapeMessage = (r, reactions = {}) => {
+  let files = [];
+  if (r.files) { try { files = JSON.parse(r.files); } catch {} }
+  return { id: r.id, channelId: r.channel_id, userId: r.user_id, body: r.body, kind: r.kind, at: r.created_at, reactions, files };
+};
 
 // ---------------------------------------------------------------- HTTP
 
@@ -175,6 +226,7 @@ const server = http.createServer(async (req, res) => {
   if (!p.startsWith('/api/')) {
     if (PAGES[p]) return serveFile(res, path.join(PUBLIC, PAGES[p]));
     if (p.startsWith('/join/')) return serveFile(res, path.join(PUBLIC, 'signup.html'));
+    if (p.startsWith('/files/')) return serveUpload(req, res, p);
     if (p === '/auth/github') return githubStart(req, res, url);
     if (p === '/auth/github/callback') return githubCallback(req, res, url);
     const ph = p.match(/^\/@?([a-z0-9_]{2,20})\/?$/i);
@@ -249,7 +301,39 @@ const server = http.createServer(async (req, res) => {
     const me = userFromReq(req);
     if (!me) return send(res, 401, { error: 'Not signed in.' });
 
+    let m;
     if (await music.route(req, res, url, me, readJson)) return;
+
+    // ---- uploads (attachments, pasted screenshots, profile pictures)
+    if (p === '/api/upload' && req.method === 'POST') return handleUpload(req, res, me);
+
+    // ---- direct messages
+    if (p === '/api/dms' && req.method === 'GET') {
+      const ids = q(`SELECT d.channel_id AS id, (SELECT MAX(id) FROM messages WHERE channel_id = d.channel_id) AS lastId, c.created_at
+        FROM dm_members d JOIN channels c ON c.id = d.channel_id WHERE d.user_id = ? ORDER BY COALESCE(lastId, 0) DESC, c.created_at DESC`).all(me.id);
+      return send(res, 200, { dms: ids.map((r) => dmShape(r.id, me.id)) });
+    }
+    if (p === '/api/dms' && req.method === 'POST') {
+      const b = await readJson(req);
+      const others = [...new Set((Array.isArray(b.userIds) ? b.userIds : [b.userId]).map(Number).filter((x) => x && x !== me.id))].slice(0, 9);
+      if (!others.length) return send(res, 400, { error: 'Pick someone to message.' });
+      for (const o of others) if (!sharesTeam(me.id, o)) return send(res, 403, { error: 'You can only DM people in your teams.' });
+      const want = [...others, me.id].sort((a, b2) => a - b2).join(',');
+      const existing = q(`SELECT channel_id FROM dm_members GROUP BY channel_id HAVING GROUP_CONCAT(user_id) IS NOT NULL`).all()
+        .find((r) => dmMembers(r.channel_id).sort((a, b2) => a - b2).join(',') === want);
+      let id = existing?.channel_id;
+      if (!id) {
+        id = Number(q('INSERT INTO channels (team_id, name, topic, kind, created_at) VALUES (?, ?, ?, ?, ?)').run(DM_TEAM, '', '', 'dm', now()).lastInsertRowid);
+        const ins = q('INSERT INTO dm_members (channel_id, user_id, last_read) VALUES (?, ?, ?)');
+        for (const u of [...others, me.id]) ins.run(id, u, now());
+      }
+      for (const u of [...others, me.id]) for (const c of conns.values()) if (c.user.id === u) emit(c.ws, { t: 'dm', dm: dmShape(id, u) });
+      return send(res, 200, { dm: dmShape(id, me.id) });
+    }
+    if ((m = p.match(/^\/api\/channels\/(\d+)\/read$/)) && req.method === 'POST') {
+      q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), Number(m[1]), me.id);
+      return send(res, 200, { ok: true });
+    }
 
     if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: { ...publicUser(me), email: me.email }, teams: teamsFor(me.id) });
 
@@ -276,7 +360,13 @@ const server = http.createServer(async (req, res) => {
           if (b.useGithubAvatar) next.avatar_url = g.avatar;
         } else { next.github = ''; next.github_id = null; if (String(me.avatar_url).includes('githubusercontent')) next.avatar_url = ''; }
       }
-      if ('useGithubAvatar' in b && !b.useGithubAvatar && !('github' in b && b.github)) next.avatar_url = '';
+      if ('useGithubAvatar' in b && !b.useGithubAvatar && String(next.avatar_url || '').includes('githubusercontent')) next.avatar_url = '';
+      if (b.avatarUpload) {
+        const u = q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(b.avatarUpload), me.id);
+        if (!u || !/^image\/(png|jpeg|webp|gif)$/.test(u.mime)) return send(res, 400, { error: 'Profile pictures must be PNG, JPG, WebP or GIF.' });
+        next.avatar_url = uploadShape(u).url;
+      }
+      if (b.removeAvatar) next.avatar_url = '';
       q(`UPDATE users SET status = ?, name = ?, bio = ?, location = ?, website = ?, github = ?, github_id = ?, avatar_url = ?, color = ?, banner = ? WHERE id = ?`)
         .run(next.status || '', next.name, next.bio || '', next.location || '', next.website || '', next.github || '', next.github_id ?? null, next.avatar_url || '', next.color, next.banner || '', me.id);
       broadcastToUserTeams(me.id, { t: 'user', user: publicUser(next) });
@@ -315,11 +405,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, teamId: t.id, name: t.name });
     }
 
-    let m;
     if ((m = p.match(/^\/api\/teams\/(\d+)$/)) && req.method === 'GET') {
       const teamId = Number(m[1]);
       if (!isMember(teamId, me.id)) return send(res, 403, { error: 'Not in this team.' });
-      const channels = q('SELECT id, name, topic FROM channels WHERE team_id = ? ORDER BY id').all(teamId);
+      const channels = q(`SELECT id, name, topic FROM channels WHERE team_id = ? AND kind != 'dm' ORDER BY id`).all(teamId);
       const members = q(`SELECT u.id, u.handle, u.name, u.color, u.status, u.avatar_url, u.github, m.role FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? ORDER BY u.name`).all(teamId)
         .map((u) => ({ ...publicUser(u), role: u.role, online: onlineUsers.has(u.id) }));
       const calls = {};
@@ -339,8 +428,7 @@ const server = http.createServer(async (req, res) => {
     }
     if ((m = p.match(/^\/api\/channels\/(\d+)\/messages$/)) && req.method === 'GET') {
       const channelId = Number(m[1]);
-      const teamId = channelTeam(channelId);
-      if (!teamId || !isMember(teamId, me.id)) return send(res, 403, { error: 'No access.' });
+      if (!channelAccess(me.id, channelId)) return send(res, 403, { error: 'No access.' });
       const before = Number(url.searchParams.get('before') || 0) || null;
       return send(res, 200, { messages: messagesPage(channelId, before) });
     }
@@ -364,7 +452,7 @@ const callRooms = new Map();
 let cidSeq = 0;
 
 const github = require('./github')({ now });
-const music = require('./music')({ db, dataDir: DATA_DIR, now, q, teamsFor, channelTeam, conns, emit, broadcastTeam });
+const music = require('./music')({ db, dataDir: DATA_DIR, now, q, teamsFor, channelTeam, conns, emit, broadcastTeam, channelAccess, broadcastChannel });
 
 server.on('upgrade', (req, socket, head) => {
   const user = userFromReq(req);
@@ -376,6 +464,14 @@ function emit(ws, obj) { if (ws.readyState === 1) ws.send(JSON.stringify(obj)); 
 function broadcastTeam(teamId, obj, exceptCid) {
   const s = JSON.stringify(obj);
   for (const [cid, c] of conns) if (cid !== exceptCid && c.teams.has(teamId) && c.ws.readyState === 1) c.ws.send(s);
+}
+/** Send to everyone who can see a channel: its team, or the people in a DM. */
+function broadcastChannel(channelId, obj, exceptCid) {
+  const c = channelInfo(channelId);
+  if (!c) return;
+  if (c.kind !== 'dm') return broadcastTeam(c.team_id, obj, exceptCid);
+  const ids = new Set(dmMembers(c.id)), s = JSON.stringify(obj);
+  for (const [cid, cn] of conns) if (cid !== exceptCid && ids.has(cn.user.id) && cn.ws.readyState === 1) cn.ws.send(s);
 }
 function broadcastToUserTeams(userId, obj) {
   for (const t of teamsFor(userId)) broadcastTeam(t.id, obj);
@@ -421,9 +517,10 @@ setInterval(() => {
 
 function access(cid, channelId) {
   const c = conns.get(cid);
-  const teamId = channelTeam(Number(channelId));
-  if (!c || !teamId || !c.teams.has(teamId)) return null;
-  return { c, teamId, channelId: Number(channelId) };
+  const info = channelInfo(channelId);
+  if (!c || !info || !channelAccess(c.user.id, info.id)) return null;
+  const dm = info.kind === 'dm';
+  return { c, teamId: dm ? null : info.team_id, channelId: info.id, dm };
 }
 
 function handle(cid, m) {
@@ -436,15 +533,19 @@ function handle(cid, m) {
     case 'msg': {
       const a = access(cid, m.channelId); if (!a) return;
       const body = String(m.body || '').slice(0, 8000);
-      if (!body.trim()) return;
-      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, created_at) VALUES (?, ?, ?, ?, ?)').run(a.channelId, me.id, body, 'text', now());
+      const files = (Array.isArray(m.files) ? m.files : []).slice(0, 10)
+        .map((id) => q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(id), me.id)).filter(Boolean).map(uploadShape);
+      if (!body.trim() && !files.length) return;
+      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', now());
       const msg = shapeMessage(q('SELECT * FROM messages WHERE id = ?').get(Number(r.lastInsertRowid)));
-      broadcastTeam(a.teamId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId });
+      if (a.dm) q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
+      broadcastChannel(a.channelId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId, dm: a.dm });
       return;
     }
     case 'typing': {
       const a = access(cid, m.channelId); if (!a) return;
-      broadcastTeam(a.teamId, { t: 'typing', channelId: a.channelId, userId: me.id }, cid);
+      broadcastChannel(a.channelId, { t: 'typing', channelId: a.channelId, userId: me.id }, cid);
       return;
     }
     case 'react': {
@@ -456,7 +557,7 @@ function handle(cid, m) {
       const has = q('SELECT 1 FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').get(msg.id, me.id, emoji);
       if (has) q('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').run(msg.id, me.id, emoji);
       else q('INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(msg.id, me.id, emoji);
-      broadcastTeam(a.teamId, { t: 'react', messageId: msg.id, channelId: msg.channel_id, reactions: reactionsFor([msg.id])[msg.id] || {} });
+      broadcastChannel(a.channelId, { t: 'react', messageId: msg.id, channelId: msg.channel_id, reactions: reactionsFor([msg.id])[msg.id] || {} });
       return;
     }
 
@@ -466,11 +567,11 @@ function handle(cid, m) {
       leaveCall(cid);
       const room = callRooms.get(a.channelId) || new Map();
       const peers = [...room.keys()];
-      room.set(cid, { userId: me.id, muted: !!m.muted, sharing: false });
+      room.set(cid, { userId: me.id, muted: !!m.muted, sharing: false, cam: false, camStream: '', screenStream: '' });
       callRooms.set(a.channelId, room);
       conn.call = a.channelId;
       emit(conn.ws, { t: 'call.peers', channelId: a.channelId, peers });
-      broadcastTeam(a.teamId, { t: 'call.state', channelId: a.channelId, members: callMembers(a.channelId) });
+      broadcastChannel(a.channelId, { t: 'call.state', channelId: a.channelId, members: callMembers(a.channelId) });
       return;
     }
     case 'call.leave': leaveCall(cid); return;
@@ -486,7 +587,10 @@ function handle(cid, m) {
       if (!entry) return;
       if ('muted' in m) entry.muted = !!m.muted;
       if ('sharing' in m) entry.sharing = !!m.sharing;
-      broadcastTeam(channelTeam(conn.call), { t: 'call.state', channelId: conn.call, members: callMembers(conn.call) });
+      if ('cam' in m) entry.cam = !!m.cam;
+      if ('camStream' in m) entry.camStream = String(m.camStream || '').slice(0, 64);
+      if ('screenStream' in m) entry.screenStream = String(m.screenStream || '').slice(0, 64);
+      broadcastChannel(conn.call, { t: 'call.state', channelId: conn.call, members: callMembers(conn.call) });
       return;
     }
 
@@ -502,9 +606,61 @@ function leaveCall(cid) {
   if (!room) return;
   room.delete(cid);
   if (!room.size) callRooms.delete(channelId);
-  const teamId = channelTeam(channelId);
-  broadcastTeam(teamId, { t: 'call.state', channelId, members: callMembers(channelId) });
-  broadcastTeam(teamId, { t: 'call.left', channelId, cid });
+  broadcastChannel(channelId, { t: 'call.state', channelId, members: callMembers(channelId) });
+  broadcastChannel(channelId, { t: 'call.left', channelId, cid });
+}
+
+// ---------------------------------------------------------------- uploads
+const INLINE = /^(image\/(png|jpeg|gif|webp|avif)|video\/(mp4|webm|quicktime)|audio\/(mpeg|mp4|ogg|webm|wav|x-wav|aac|flac)|application\/pdf)$/;
+function handleUpload(req, res, me) {
+  const name = (() => { try { return decodeURIComponent(String(req.headers['x-filename'] || 'file')); } catch { return 'file'; } })()
+    .replace(/[\\/\0<>:"|?*\u0000-\u001f]/g, '_').slice(0, 120) || 'file';
+  const mime = String(req.headers['content-type'] || 'application/octet-stream').split(';')[0].trim().toLowerCase().slice(0, 100);
+  const declared = Number(req.headers['content-length'] || 0);
+  if (declared > UPLOAD_BYTES) return send(res, 413, { error: `Files can be up to ${Math.round(UPLOAD_BYTES / 1048576)} MB.` });
+  const id = crypto.randomBytes(16).toString('hex');
+  const ext = (name.match(/\.([a-z0-9]{1,8})$/i) || [, 'bin'])[1].toLowerCase();
+  const file = path.join(UPLOADS, `${id}.${ext}`);
+  const out = fs.createWriteStream(file);
+  let size = 0, aborted = false;
+  req.on('data', (chunk) => {
+    size += chunk.length;
+    if (size > UPLOAD_BYTES && !aborted) { aborted = true; out.destroy(); fs.rm(file, { force: true }, () => {}); send(res, 413, { error: `Files can be up to ${Math.round(UPLOAD_BYTES / 1048576)} MB.` }); req.destroy(); }
+  });
+  req.pipe(out);
+  out.on('finish', () => {
+    if (aborted) return;
+    if (!size) { fs.rm(file, { force: true }, () => {}); return send(res, 400, { error: 'Empty file.' }); }
+    const w = Math.max(0, Math.min(20000, Number(req.headers['x-width']) || 0)), h = Math.max(0, Math.min(20000, Number(req.headers['x-height']) || 0));
+    q('INSERT INTO uploads (id, user_id, name, mime, size, file, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, me.id, name, mime, size, path.basename(file), w, h, now());
+    send(res, 200, uploadShape({ id, name, mime, size, w, h }));
+  });
+  out.on('error', () => { if (!aborted) send(res, 500, { error: 'Upload failed.' }); });
+}
+/** /files/<id>/<name>: unguessable capability URLs. Only safe media types render inline. */
+function serveUpload(req, res, p) {
+  const id = (p.match(/^\/files\/([a-f0-9]{32})(?:\/|$)/) || [])[1];
+  const u = id && q('SELECT * FROM uploads WHERE id = ?').get(id);
+  if (!u) return send(res, 404, 'Not found');
+  const full = path.join(UPLOADS, u.file);
+  let stat; try { stat = fs.statSync(full); } catch { return send(res, 404, 'Not found'); }
+  const inline = INLINE.test(u.mime);
+  const headers = {
+    'Content-Type': inline ? u.mime : 'application/octet-stream', 'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': "default-src 'none'; img-src 'self'; media-src 'self'; style-src 'unsafe-inline'; sandbox",
+    'Content-Disposition': `${inline ? 'inline' : 'attachment'}; filename*=UTF-8''${encodeURIComponent(u.name)}`,
+    'Cache-Control': 'private, max-age=31536000, immutable', 'Accept-Ranges': 'bytes',
+  };
+  const r = String(req.headers.range || '').match(/bytes=(\d*)-(\d*)/);
+  if (r && (r[1] || r[2])) {
+    const start = r[1] ? Number(r[1]) : Math.max(0, stat.size - Number(r[2]));
+    const end = r[1] && r[2] ? Math.min(Number(r[2]), stat.size - 1) : stat.size - 1;
+    if (start >= stat.size) { res.writeHead(416, { 'Content-Range': `bytes */${stat.size}` }); return res.end(); }
+    res.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stat.size}` });
+    return fs.createReadStream(full, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { ...headers, 'Content-Length': stat.size });
+  fs.createReadStream(full).pipe(res);
 }
 
 // ---------------------------------------------------------------- GitHub sign-in / link
@@ -549,4 +705,4 @@ async function githubCallback(req, res, url) {
   return back(teamsFor(u.id).length ? '/app' : '/signup', sessionCookie(newSession(u.id)));
 }
 
-server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Frequency running → http://localhost:${PORT}`));
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Hack Yap running → http://localhost:${PORT}`));

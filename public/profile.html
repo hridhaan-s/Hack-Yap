@@ -3,18 +3,26 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Frequency</title>
+  <title>Hack Yap</title>
+  <meta name="theme-color" content="#000000">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..800&family=JetBrains+Mono:wght@400;500&family=Lato:wght@900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/css/base.css">
   <style>
-    body { background: #000; min-height: 100vh; }
-    .nav { height: 56px; display: flex; align-items: center; justify-content: space-between; width: min(920px, 100% - 32px); margin: 0 auto; }
-    .wordmark { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 17px; color: var(--label); text-decoration: none !important; letter-spacing: -0.02em; }
-    .wordmark img { width: 22px; height: 22px; }
-    .nav .btn { height: 32px; font-size: 13px; background: #fff; color: #000; }
+    :root[data-theme="dark"] { --bg: #000; --bg-2: #0d0d0f; --separator: rgba(255, 255, 255, 0.08); --fill: rgba(255, 255, 255, 0.07); --fill-2: rgba(255, 255, 255, 0.12); --blue: #7ce4ff; }
+    body { background: #000; min-height: 100vh; overflow-x: hidden; }
+    a:focus-visible, .btn:focus-visible { outline: 2px solid #7ce4ff; outline-offset: 3px; }
+    .nav { height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 12px; width: min(920px, 100% - 32px); margin: 0 auto; }
+    .wordmark { display: flex; align-items: center; gap: 10px; min-height: 44px; font-family: "Lato", var(--font); font-weight: 900; font-size: 18px; color: #fff; text-decoration: none !important; letter-spacing: -0.02em; white-space: nowrap; }
+    .wordmark img { width: 30px; height: 30px; filter: drop-shadow(0 2px 10px rgba(176, 140, 255, .25)); }
+    .nav .btn { height: 40px; padding: 0 16px; font-size: 14px; font-weight: 600; background: #f2f2f5; color: #000; border-radius: 11px; }
+    .nav .btn:hover { background: #fff; }
+    .btn-primary { background: #f2f2f5; color: #000; font-weight: 600; }
+    .btn-primary:hover { background: #fff; }
+    .btn-secondary { background: transparent; border: 1px solid rgba(255, 255, 255, 0.14); color: #e8e8ee; }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.06); }
     main { width: min(920px, 100% - 32px); margin: 8px auto 80px; }
     .banner { height: 180px; border-radius: 22px; position: relative; overflow: hidden; border: 0.5px solid var(--separator); }
     .banner::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(255,255,255,0.035) 0 1px, transparent 1px 3px); mix-blend-mode: overlay; }
@@ -50,7 +58,7 @@
     .rgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
     .repo { display: flex; flex-direction: column; gap: 6px; padding: 14px; border-radius: 14px; border: 0.5px solid var(--separator); background: #000; color: var(--label); text-decoration: none !important; transition: border-color 0.2s, transform 0.2s; }
     .repo:hover { border-color: var(--label-3); transform: translateY(-2px); }
-    .repo b { font-family: var(--mono); font-size: 14px; font-weight: 500; color: var(--blue); }
+    .repo b { font-family: var(--mono); font-size: 14px; font-weight: 500; color: #7ce4ff; overflow-wrap: anywhere; }
     .repo p { margin: 0; font-size: 13px; color: var(--label-2); line-height: 1.4; flex: 1; }
     .repo .rm { display: flex; gap: 14px; font-size: 12px; color: var(--label-3); align-items: center; }
     .lang { display: inline-flex; align-items: center; gap: 5px; } .lang i { width: 9px; height: 9px; border-radius: 50%; }
@@ -60,9 +68,17 @@
     .empty-state p { color: var(--label-2); }
     .skel { height: 400px; border-radius: 22px; background: linear-gradient(90deg, #0d0d0f, #161618, #0d0d0f); background-size: 200% 100%; animation: sh 1.2s infinite; }
     @keyframes sh { to { background-position: -200% 0; } }
+    .who h1 { overflow-wrap: anywhere; }
+    .meta a { overflow-wrap: anywhere; }
     @media (max-width: 680px) {
-      .head { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 16px; }
+      .banner { height: 140px; border-radius: 18px; }
+      .head { flex-direction: column; align-items: flex-start; gap: 10px; padding: 0 16px; margin-top: -48px; }
+      .pfp { width: 100px; height: 100px; font-size: 40px; }
+      .who h1 { font-size: 28px; }
       .acts { padding: 0; }
+      .acts .btn, .np .btn, .nav .btn { height: 44px; padding: 0 18px; }
+      .rgrid { grid-template-columns: 1fr; }
+      .meta span, .meta a { min-height: 32px; }
       .grid { grid-template-columns: 1fr; }
       .status, .bio, .meta { margin-left: 16px; margin-right: 16px; }
       .np { flex-wrap: wrap; } .np .btn { margin-left: 0; }
@@ -70,7 +86,7 @@
   </style>
 </head>
 <body>
-  <nav class="nav"><a class="wordmark" href="/"><img src="/favicon.svg" alt="">Frequency</a><a class="btn" id="navCta" href="/signup">Get Frequency</a></nav>
+  <nav class="nav"><a class="wordmark" href="/" aria-label="Hack Yap home"><img src="/assets/logo-mark.svg" alt="" width="30" height="30">Hack Yap</a><a class="btn" id="navCta" href="/signup">Get Hack Yap</a></nav>
   <main id="m"><div class="skel"></div></main>
 <script>
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -101,8 +117,8 @@ const I = {
   if (!r.ok) { m.innerHTML = `<div class="empty-state"><h1>404</h1><p>no one’s claimed <b>/${esc(handle)}</b> yet. <a href="/signup">it could be you</a>.</p></div>`; return; }
   const u = await r.json();
   const signedIn = await fetch('/api/me').then((x) => x.ok).catch(() => false);
-  if (signedIn) { const c = document.getElementById('navCta'); c.textContent = 'Open Frequency'; c.href = '/app'; }
-  document.title = `${u.name} (@${u.handle}) · Frequency`;
+  if (signedIn) { const c = document.getElementById('navCta'); c.textContent = 'Open Hack Yap'; c.href = '/app'; }
+  document.title = `${u.name} (@${u.handle}) · Hack Yap`;
   const bannerBg = (BANNERS[u.banner] || BANNERS[''])(u.color);
   const site = u.website ? u.website.replace(/^https?:\/\//, '').replace(/\/$/, '') : '';
   m.innerHTML = `
@@ -111,7 +127,7 @@ const I = {
     </div>
     <div class="head">
       <div class="pfp" style="--c:${esc(u.color)};${u.avatar ? `background-image:url('${esc(u.avatar)}')` : ''}">${u.avatar ? '' : esc((u.name || '?')[0].toUpperCase())}${u.online ? '<span class="on" title="Online"></span>' : ''}</div>
-      <div class="who"><h1>${esc(u.name)}</h1><div class="h">frequency/${esc(u.handle)}</div></div>
+      <div class="who"><h1>${esc(u.name)}</h1><div class="h">hackyap/${esc(u.handle)}</div></div>
       <div class="acts">
         <button class="btn btn-secondary" id="share">${icon(I.copy, 14)} Copy link</button>
         ${u.me ? `<a class="btn btn-primary" href="/app?edit=profile">Edit profile</a>` : ''}

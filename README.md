@@ -1,13 +1,15 @@
-# Frequency
+# Hack Yap
 
-**Find your frequency.** Chat, calls, screen share and music in one tab, for people who ship at 3am. Built by TEAM HR.
+**Where hackers yap.** Chat, DMs, calls, screen share and music in one tab, for people who ship at 3am. Built by TEAM HR.
 
 > Beta. See [DEPLOY.md](DEPLOY.md) to host it.
 
 ## What's in it
-- **Teams and channels**: invite links, presence, typing, reactions, markdown and syntax-highlighted code blocks, `Ctrl K` palette, slash commands
-- **Calls**: voice + screen share in every channel, with picture-in-picture pop-out
-- **Frequency (music)**: search YouTube Music / YouTube / SoundCloud or paste a link; ad-free streaming with a server-side cache; your own frequency, tune into a friend's, or a channel's shared one; synced lyrics; queue + auto-radio; likes, playlists, history; Previews (30 s clips); sound FX (sped up, nightcore, slowed + reverb, bass boost, 8D)
+- **Teams, channels and DMs**: invite links, presence, typing, reactions, markdown and syntax-highlighted code blocks, `Ctrl K` palette, slash commands
+- **Attachments**: files, images, video; paste screenshots with `Ctrl V` or drag and drop (25 MB each, `UPLOAD_MB` to change)
+- **Calls**: voice, camera and screen share in every channel and DM; full call view with focus/filmstrip, deafen, device switching, and a pop-out floating call window
+- **Custom profile pictures** (upload or GitHub), OLED-black UI, works on phones
+- **Frequency (music)**: playlist import + sync (YouTube / YT Music / SoundCloud); search YouTube Music / YouTube / SoundCloud or paste a link; ad-free streaming with a server-side cache; your own frequency, tune into a friend's, or a channel's shared one; synced lyrics; queue + auto-radio; likes, playlists, history; Previews (30 s clips); sound FX (sped up, nightcore, slowed + reverb, bass boost, 8D)
 - **Profiles** at `/your-handle`, with GitHub linking, repo cards in chat, and a share-a-repo picker
 - Optional **Sign in with GitHub**
 
