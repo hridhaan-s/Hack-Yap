@@ -5,6 +5,9 @@
 > Beta. See [DEPLOY.md](DEPLOY.md) to host it.
 
 ## What's in it
+- **Universal search** (Ctrl G): messages, people, channels, files with from:/in:/has:/during: filters
+- **Scheduled meets**: RSVP, reminders + push, one-tap join, .ics
+- **Message options**: edit, delete, reply, pin, save for later, mark unread, copy link
 - **Teams, channels and DMs**: invite links, presence, typing, reactions, markdown and syntax-highlighted code blocks, `Ctrl K` palette, slash commands
 - **Attachments**: files, images, video; paste screenshots with `Ctrl V` or drag and drop (25 MB each, `UPLOAD_MB` to change)
 - **Calls**: voice, camera and screen share in every channel and DM; full call view with focus/filmstrip, deafen, device switching, and a pop-out floating call window

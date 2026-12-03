@@ -47,10 +47,12 @@ const Social = {
     if (n.kind === 'mention') return `${who} mentioned you ${where}`;
     if (n.kind === 'reaction') return `${who} reacted ${esc(n.body.split(' ')[0])} to your message`;
     if (n.kind === 'ping') return `${who} pinged you 👋`;
+    if (n.kind === 'meet') return `📅 ${esc(n.body.split(' · ')[0] || 'Meet')}`;
     return `${who} ${esc(n.kind)}`;
   },
   preview(n) {
     if (n.kind === 'reaction') return n.body.split(' ').slice(1).join(' ');
+    if (n.kind === 'meet') return n.body.split(' · ').slice(1).join(' · ');
     return n.body;
   },
   onNotif(n) {

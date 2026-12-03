@@ -59,6 +59,11 @@ CREATE TABLE IF NOT EXISTS reactions (
   const cols = (t) => new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name));
   if (!cols('channels').has('kind')) db.exec(`ALTER TABLE channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'`);
   if (!cols('messages').has('files')) db.exec(`ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT ''`);
+  for (const [c, t] of [['edited_at', 'INTEGER'], ['deleted_at', 'INTEGER'], ['reply_to', 'INTEGER']]) if (!cols('messages').has(c)) db.exec(`ALTER TABLE messages ADD COLUMN ${c} ${t}`);
+  db.exec(`
+  CREATE TABLE IF NOT EXISTS pins (message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, channel_id INTEGER NOT NULL, pinned_by INTEGER NOT NULL, at INTEGER NOT NULL);
+  CREATE INDEX IF NOT EXISTS pins_by_channel ON pins(channel_id);
+  CREATE TABLE IF NOT EXISTS saved (user_id INTEGER NOT NULL, message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE, at INTEGER NOT NULL, PRIMARY KEY (user_id, message_id));`);
   db.exec(`
   CREATE TABLE IF NOT EXISTS dm_members (
     channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE,
@@ -282,8 +287,8 @@ function reactionsFor(ids) {
 }
 function messagesPage(channelId, before, limit = 60) {
   const rows = before
-    ? q('SELECT * FROM messages WHERE channel_id = ? AND id < ? ORDER BY id DESC LIMIT ?').all(channelId, before, limit)
-    : q('SELECT * FROM messages WHERE channel_id = ? ORDER BY id DESC LIMIT ?').all(channelId, limit);
+    ? q('SELECT * FROM messages WHERE channel_id = ? AND id < ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?').all(channelId, before, limit)
+    : q('SELECT * FROM messages WHERE channel_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?').all(channelId, limit);
   rows.reverse();
   const reacts = reactionsFor(rows.map((r) => r.id));
   return rows.map((r) => shapeMessage(r, reacts[r.id]));
@@ -291,8 +296,20 @@ function messagesPage(channelId, before, limit = 60) {
 const shapeMessage = (r, reactions = {}) => {
   let files = [];
   if (r.files) { try { files = JSON.parse(r.files); } catch {} }
-  return { id: r.id, channelId: r.channel_id, userId: r.user_id, body: r.body, kind: r.kind, at: r.created_at, reactions, files };
+  let replyTo = null;
+  if (r.reply_to) {
+    const o = q('SELECT id, user_id, body, files, deleted_at FROM messages WHERE id = ?').get(r.reply_to);
+    if (o) replyTo = o.deleted_at ? { id: o.id, deleted: true } : { id: o.id, userId: o.user_id, body: String(o.body || '').slice(0, 160), files: o.files ? (() => { try { return JSON.parse(o.files).length; } catch { return 0; } })() : 0 };
+  }
+  const pin = q('SELECT pinned_by FROM pins WHERE message_id = ?').get(r.id);
+  return { id: r.id, channelId: r.channel_id, userId: r.user_id, body: r.body, kind: r.kind, at: r.created_at, reactions, files,
+    editedAt: r.edited_at || null, replyTo, pinnedBy: pin ? pin.pinned_by : null };
 };
+/** May this user moderate (delete others' messages in) this channel? Team owners can. */
+function canModerate(userId, channelId) {
+  const c = channelInfo(channelId);
+  return !!c && c.kind !== 'dm' && !!q(`SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ? AND role = 'owner'`).get(c.team_id, userId);
+}
 
 // ---------------------------------------------------------------- HTTP
 
@@ -405,6 +422,8 @@ const server = http.createServer(async (req, res) => {
 
     let m;
     if (await music.route(req, res, url, me, readJson)) return;
+    if (await search.route(req, res, url, me, readJson)) return;
+    if (await meets.route(req, res, url, me, readJson)) return;
 
     // ---- uploads (attachments, pasted screenshots, profile pictures)
     if (p === '/api/upload' && req.method === 'POST') return handleUpload(req, res, me);
@@ -514,8 +533,36 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { dm: dmShape(id, me.id) });
     }
     if ((m = p.match(/^\/api\/channels\/(\d+)\/read$/)) && req.method === 'POST') {
-      q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), Number(m[1]), me.id);
+      const at = Number((await readJson(req)).at) || now();
+      q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(Math.min(at, now()), Number(m[1]), me.id);
       return send(res, 200, { ok: true });
+    }
+    if ((m = p.match(/^\/api\/channels\/(\d+)\/pins$/)) && req.method === 'GET') {
+      const ch = Number(m[1]);
+      if (!channelAccess(me.id, ch)) return send(res, 403, { error: 'No access.' });
+      const rows = q(`SELECT ms.*, p.pinned_by, p.at AS pinned_at FROM pins p JOIN messages ms ON ms.id = p.message_id WHERE p.channel_id = ? AND ms.deleted_at IS NULL ORDER BY p.at DESC LIMIT 100`).all(ch);
+      return send(res, 200, { pins: rows.map((r) => ({ ...shapeMessage(r), pinnedAt: r.pinned_at })) });
+    }
+    if (p === '/api/saved' && req.method === 'GET') {
+      const rows = q(`SELECT ms.*, s.at AS saved_at FROM saved s JOIN messages ms ON ms.id = s.message_id WHERE s.user_id = ? AND ms.deleted_at IS NULL ORDER BY s.at DESC LIMIT 200`).all(me.id)
+        .filter((r) => channelAccess(me.id, r.channel_id));
+      return send(res, 200, { saved: rows.map((r) => {
+        const ch = channelInfo(r.channel_id);
+        return { ...shapeMessage(r), savedAt: r.saved_at, dm: ch.kind === 'dm', teamId: ch.kind === 'dm' ? null : ch.team_id,
+          channelName: ch.kind === 'dm' ? null : q('SELECT name FROM channels WHERE id = ?').get(ch.id).name, user: publicUser(q('SELECT * FROM users WHERE id = ?').get(r.user_id)) };
+      }) });
+    }
+    if (p === '/api/saved' && req.method === 'POST') {
+      const id = Number((await readJson(req)).messageId);
+      const msg = q('SELECT id, channel_id FROM messages WHERE id = ? AND deleted_at IS NULL').get(id);
+      if (!msg || !channelAccess(me.id, msg.channel_id)) return send(res, 404, { error: 'Message not found.' });
+      const had = q('SELECT 1 FROM saved WHERE user_id = ? AND message_id = ?').get(me.id, id);
+      if (had) q('DELETE FROM saved WHERE user_id = ? AND message_id = ?').run(me.id, id);
+      else q('INSERT INTO saved (user_id, message_id, at) VALUES (?, ?, ?)').run(me.id, id, now());
+      return send(res, 200, { saved: !had });
+    }
+    if (p === '/api/saved/ids' && req.method === 'GET') {
+      return send(res, 200, { ids: q('SELECT message_id FROM saved WHERE user_id = ?').all(me.id).map((r) => r.message_id) });
     }
 
     if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: { ...publicUser(me), email: me.email }, teams: teamsFor(me.id) });
@@ -636,6 +683,8 @@ let cidSeq = 0;
 const pingTimes = new Map();
 
 const github = require('./github')({ now });
+const moduleApi = () => ({ db, q, now, publicUser, channelInfo, channelAccess, audience, dmMembers, teamsFor, sharesTeam, uploadShape,
+  notifyUser, pushTo, broadcastChannel, broadcastTeam, emit, conns, onlineUsers });
 const music = require('./music')({ db, dataDir: DATA_DIR, now, q, teamsFor, channelTeam, conns, emit, broadcastTeam, channelAccess, broadcastChannel });
 
 server.on('upgrade', (req, socket, head) => {
@@ -720,8 +769,9 @@ function handle(cid, m) {
       const files = (Array.isArray(m.files) ? m.files : []).slice(0, 10)
         .map((id) => q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(id), me.id)).filter(Boolean).map(uploadShape);
       if (!body.trim() && !files.length) return;
-      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, created_at) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', now());
+      const parent = Number(m.replyTo) ? q('SELECT id FROM messages WHERE id = ? AND channel_id = ? AND deleted_at IS NULL').get(Number(m.replyTo), a.channelId) : null;
+      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', parent ? parent.id : null, now());
       const msg = shapeMessage(q('SELECT * FROM messages WHERE id = ?').get(Number(r.lastInsertRowid)));
       if (a.dm) {
         q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
@@ -730,11 +780,48 @@ function handle(cid, m) {
       }
       broadcastChannel(a.channelId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId, dm: a.dm });
       notifyMentions(q('SELECT * FROM messages WHERE id = ?').get(msg.id), me);
+      if (parent) {
+        const pa = q('SELECT m.user_id, u.handle FROM messages m JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(parent.id);
+        const alreadyMentioned = pa && new RegExp(`(^|[^\\w/])@${pa.handle}\\b`, 'i').test(body);
+        if (pa && pa.user_id !== me.id && !alreadyMentioned)
+          notifyUser(pa.user_id, 'mention', { actorId: me.id, channelId: a.channelId, messageId: msg.id, body: `↩️ ${String(body || '📎 Attachment').slice(0, 180)}` });
+      }
       return;
     }
     case 'typing': {
       const a = access(cid, m.channelId); if (!a) return;
       broadcastChannel(a.channelId, { t: 'typing', channelId: a.channelId, userId: me.id }, cid);
+      return;
+    }
+    case 'edit': {
+      const msg = q('SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL').get(Number(m.messageId));
+      if (!msg || msg.user_id !== me.id || !access(cid, msg.channel_id)) return;
+      const body = String(m.body || '').slice(0, 8000);
+      if (!body.trim() && !msg.files) return;
+      if (body === msg.body) return;
+      const at = now();
+      q('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?').run(body, at, msg.id);
+      broadcastChannel(msg.channel_id, { t: 'msg.edit', messageId: msg.id, channelId: msg.channel_id, body, editedAt: at });
+      return;
+    }
+    case 'delete': {
+      const msg = q('SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL').get(Number(m.messageId));
+      if (!msg || !access(cid, msg.channel_id)) return;
+      if (msg.user_id !== me.id && !canModerate(me.id, msg.channel_id)) return;
+      q(`UPDATE messages SET deleted_at = ?, body = '', files = '' WHERE id = ?`).run(now(), msg.id);
+      q('DELETE FROM pins WHERE message_id = ?').run(msg.id);
+      q('DELETE FROM saved WHERE message_id = ?').run(msg.id);
+      q('DELETE FROM notifications WHERE message_id = ?').run(msg.id);
+      broadcastChannel(msg.channel_id, { t: 'msg.delete', messageId: msg.id, channelId: msg.channel_id });
+      return;
+    }
+    case 'pin': {
+      const msg = q('SELECT id, channel_id FROM messages WHERE id = ? AND deleted_at IS NULL').get(Number(m.messageId));
+      if (!msg || !access(cid, msg.channel_id)) return;
+      const had = q('SELECT 1 FROM pins WHERE message_id = ?').get(msg.id);
+      if (had) q('DELETE FROM pins WHERE message_id = ?').run(msg.id);
+      else q('INSERT INTO pins (message_id, channel_id, pinned_by, at) VALUES (?, ?, ?, ?)').run(msg.id, msg.channel_id, me.id, now());
+      broadcastChannel(msg.channel_id, { t: 'msg.pin', messageId: msg.id, channelId: msg.channel_id, pinnedBy: had ? null : me.id });
       return;
     }
     case 'react': {
@@ -909,5 +996,8 @@ async function githubCallback(req, res, url) {
   save(u.id);
   return back(teamsFor(u.id).length ? '/app' : '/signup', sessionCookie(newSession(u.id)));
 }
+
+const search = require('./search')(moduleApi());
+const meets = require('./meets')(moduleApi());
 
 server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Hack Yap running → http://localhost:${PORT}`));

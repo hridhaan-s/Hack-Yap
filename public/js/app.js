@@ -57,6 +57,14 @@ const ICONS = {
   pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>',
   trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  reply: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  pin: '<path d="M12 17v5M9 3h6l-1 6 4 4H6l4-4z"/>',
+  bookmark: '<path d="M19 21l-7-4.5L5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>',
+  bookmarkFill: '<path d="M19 21l-7-4.5L5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" fill="currentColor"/>',
+  edit: '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  unread: '<circle cx="18" cy="6" r="3" fill="currentColor"/><path d="M21 12v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
+  dots: '<circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
   wave: '<path d="M7 11.5V5.5a1.5 1.5 0 0 1 3 0V11M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.7-3L3 14.5a1.5 1.5 0 0 1 2.4-1.8L7 14.5"/>',
   clip: '<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8"/>',
@@ -93,7 +101,7 @@ const S = {
   channel: null, messages: new Map(), hasMore: new Map(),
   unread: new Map(), mentions: new Map(), teamUnread: new Map(),
   typing: new Map(), calls: {},
-  dms: [], view: 'chat',
+  dms: [], view: 'chat', saved: new Set(), reply: null,
   inspector: store.get('inspector', true),
 };
 const serverNow = () => Date.now() + S.offset;
@@ -190,6 +198,28 @@ function onEvent(m) {
     case 'toast': toast(m.text); break;
     case 'notif': Social.onNotif(m.n); break;
     case 'story': Social.loadStories(); break;
+    case 'meet': Meets.onEvent(m); break;
+    case 'msg.edit': {
+      const x = (S.messages.get(m.channelId) || []).find((y) => y.id === m.messageId);
+      if (x) { x.body = m.body; x.editedAt = m.editedAt; if (m.channelId === S.channel && !$('.msg.editing')) renderFeed({ keep: true }); }
+      for (const list of S.messages.values()) for (const y of list) if (y.replyTo && y.replyTo.id === m.messageId) y.replyTo.body = m.body.slice(0, 160);
+      break;
+    }
+    case 'msg.delete': {
+      const list = S.messages.get(m.channelId);
+      if (list) { const i = list.findIndex((y) => y.id === m.messageId); if (i >= 0) list.splice(i, 1); }
+      for (const l of S.messages.values()) for (const y of l) if (y.replyTo && y.replyTo.id === m.messageId) y.replyTo = { id: m.messageId, deleted: true };
+      S.saved.delete(m.messageId);
+      if (S.reply && S.reply.id === m.messageId) setReply(null);
+      if (m.channelId === S.channel) renderFeed({ keep: true });
+      break;
+    }
+    case 'msg.pin': {
+      const x = (S.messages.get(m.channelId) || []).find((y) => y.id === m.messageId);
+      if (x) { x.pinnedBy = m.pinnedBy; if (m.channelId === S.channel) renderFeed({ keep: true }); }
+      if (m.channelId === S.channel) renderHeader();
+      break;
+    }
   }
 }
 
@@ -202,10 +232,12 @@ function renderShell() {
       <div class="team-head"><h2 id="teamName"></h2>
         <button class="icon-btn bell" id="bellBtn" title="Activity">${icon('bell')}<span class="bell-dot" id="bellDot"></span></button>
         <button class="icon-btn" id="teamMenu" title="Team">${icon('chevron')}</button></div>
-      <button class="search-btn" id="searchBtn">${icon('search', 15)} <span>Jump to…</span> <span class="kbd">Ctrl K</span></button>
+      <button class="search-btn" id="searchBtn">${icon('search', 15)} <span>Search everything</span> <span class="kbd">Ctrl G</span></button>
       <div class="stories" id="stories"></div>
       <div class="side-scroll">
         <div id="fmNavSlot"></div>
+        <button class="ch" id="savedNav"><span class="hash">${icon('bookmark', 14)}</span><span class="name">Saved</span></button>
+        <div id="meetsSlot"></div>
         <div class="side-sec">Channels <button class="icon-btn" id="newChannel" title="New channel">${icon('plus', 14)}</button></div>
         <div id="channels"></div>
         <div class="side-sec">Direct messages <button class="icon-btn" id="newDM" title="New message">${icon('plus', 14)}</button></div>
@@ -227,6 +259,7 @@ function renderShell() {
       <div class="composer-wrap">
         <div class="slash" id="slash"></div>
         <div class="composer" id="composer">
+          <div class="reply-bar" id="replyBar"></div>
           <div class="tray" id="tray"></div>
           <textarea id="input" rows="1" placeholder="Message" spellcheck="true"></textarea>
           <div class="composer-bar">
@@ -245,7 +278,8 @@ function renderShell() {
     <aside class="inspector"><div class="inspector-head"><b>Details</b><button class="icon-btn" id="inspClose">${icon('x', 16)}</button></div><div class="inspector-scroll" id="inspector"></div></aside>
     <div class="fm-bar" id="fmBar"></div>`;
 
-  $('#searchBtn').onclick = openPalette;
+  $('#searchBtn').onclick = () => Search.open();
+  $('#savedNav').onclick = sheetSaved;
   $('#bellBtn').onclick = () => Social.openActivity();
   $('#newChannel').onclick = sheetNewChannel;
   $('#newDM').onclick = sheetNewDM;
@@ -379,6 +413,8 @@ function renderHeader() {
     <div class="topic">${esc(c.topic || '')}</div>
     <div class="tools">
       ${mine ? `<div class="seg view-seg"><button class="${S.view === 'chat' ? 'on' : ''}" data-view="chat">${icon('chat', 14)}<span>Chat</span></button><button class="${S.view === 'call' ? 'on' : ''}" data-view="call">${icon('video', 14)}<span>Call</span></button></div>` : ''}
+      <button class="icon-btn" id="pinsBtn" title="Pinned messages">${icon('pin')}</button>
+      <button class="icon-btn" id="schedBtn" title="Schedule a meet">${icon('calendar')}</button>
       ${c.dm && o.length === 1 ? `<button class="icon-btn" id="pingBtn" title="Ping ${esc(o[0].name.split(' ')[0])}">${icon('wave')}</button>` : ''}
       <button class="btn btn-secondary join-call ${inCall && !mine ? 'live' : ''} ${mine ? 'leave' : ''}" id="callBtn">
         ${icon(mine ? 'hangup' : 'phone', 15)}<span>${mine ? 'Leave' : inCall ? `Join · ${inCall}` : 'Call'}</span></button>
@@ -386,6 +422,8 @@ function renderHeader() {
     </div>`;
   $('#callBtn').onclick = () => (mine ? Call.leave() : Call.join(c.id));
   $('#pingBtn') && ($('#pingBtn').onclick = () => Social.ping(o[0].id));
+  $('#schedBtn').onclick = () => Meets.openScheduler(c.id);
+  $('#pinsBtn').onclick = () => sheetPins(c.id);
   $('#inspBtn').onclick = () => setInspector(!S.inspector);
   $('#navToggle').onclick = () => $('#app').classList.toggle('nav-open');
   $$('[data-view]', el).forEach((b) => b.onclick = () => { S.view = b.dataset.view; renderHeader(); renderCallView(); });
@@ -510,23 +548,173 @@ const ytIds = (body) => [...new Set([...String(body).matchAll(/(?:youtu\.be\/|[?
 function messageHTML(m, prev) {
   const u = user(m.userId);
   const first = !prev || prev.userId !== m.userId || m.at - prev.at > 5 * 60 * 1000 || dayKey(prev.at) !== dayKey(m.at);
-  const key = m.id + ':' + m.body.length;
+  const key = m.id + ':' + m.body.length + ':' + (m.editedAt || 0);
   let body = htmlCache.get(key);
   if (!body) { body = md(m.body); if (m.id > 0) htmlCache.set(key, body); }
   const yt = ytIds(m.body).map((id) => `<button class="yt-chip" data-yt="${id}"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt=""><span><b>Play on your frequency</b><br><span style="color:var(--label-3)">Ad-free, synced for anyone tuned in</span></span></button>`).join('');
   const reacts = Object.entries(m.reactions || {}).map(([e, ids]) =>
     `<button class="reaction ${ids.includes(S.me.id) ? 'me' : ''}" data-react="${esc(e)}" title="${esc(ids.map((i) => user(i).name).join(', '))}">${esc(e)} ${ids.length}</button>`).join('');
   const repos = ghRepos(m.body).map((r) => `<a class="repo-card" data-repo="${esc(r)}" href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${repoCardInner(r)}</a>`).join('');
-  return `<div class="msg ${first ? 'first' : ''} ${m.pending ? 'pending' : ''} ${mentionsMe(m.body) && m.userId !== S.me.id ? 'mentioned' : ''}" data-id="${m.id}">
-    ${first ? avatar(u) : `<div class="gutter">${timeOf(m.at)}</div>`}
+  const rq = m.replyTo ? (m.replyTo.deleted
+    ? `<div class="reply-quote gone">${icon('reply', 12)} Original message was deleted</div>`
+    : `<button class="reply-quote" data-jumpmsg="${m.replyTo.id}">${icon('reply', 12)}${avatar(user(m.replyTo.userId))}<b>${esc(user(m.replyTo.userId).name.split(' ')[0])}</b><span>${esc(m.replyTo.body || (m.replyTo.files ? '📎 Attachment' : ''))}</span></button>`) : '';
+  return `<div class="msg ${first || m.replyTo ? 'first' : ''} ${m.pending ? 'pending' : ''} ${m.pinnedBy ? 'pinned' : ''} ${mentionsMe(m.body) && m.userId !== S.me.id ? 'mentioned' : ''}" data-id="${m.id}">
+    ${first || m.replyTo ? avatar(u) : `<div class="gutter">${timeOf(m.at)}</div>`}
     <div>
-      ${first ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
-      ${m.body ? `<div class="body">${body}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
+      ${m.pinnedBy ? `<div class="pin-flag">${icon('pin', 11)} Pinned by ${m.pinnedBy === S.me.id ? 'you' : esc(user(m.pinnedBy).name.split(' ')[0])}</div>` : ''}
+      ${rq}
+      ${first || m.replyTo ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
+      ${m.body ? `<div class="body">${body}${m.editedAt ? ' <span class="edited" title="Edited ' + esc(new Date(m.editedAt).toLocaleString()) + '">(edited)</span>' : ''}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
       ${reacts ? `<div class="reactions">${reacts}</div>` : ''}
     </div>
-    ${m.pending ? '' : `<div class="msg-tools">${['👍', '🔥', '😂', '👀', '✅', '🚀'].map((e) => `<button data-react="${e}" title="React">${e}</button>`).join('')}<button data-copytext title="Copy text">${icon('copy', 14)}</button></div>`}
+    ${m.pending ? '' : `<div class="msg-tools">${['👍', '🔥', '😂', '✅'].map((e) => `<button data-react="${e}" title="React">${e}</button>`).join('')}
+      <button data-msgact="reply" title="Reply">${icon('reply', 15)}</button>
+      ${S.saved.has(m.id) ? `<button data-msgact="save" title="Remove from saved" class="on">${icon('bookmarkFill', 15)}</button>` : `<button data-msgact="save" title="Save for later">${icon('bookmark', 15)}</button>`}
+      <button data-msgact="more" title="More">${icon('dots', 15)}</button></div>`}
   </div>`;
 }
+
+// ---- message actions (Slack-style ⋯ menu, right-click, long-press)
+const msgById = (id) => (S.messages.get(S.channel) || []).find((x) => x.id === id);
+const isOwner = () => teamOf(S.team)?.role === 'owner' && !channel(S.channel)?.dm;
+function msgAction(a, m, anchor) {
+  if (a === 'reply') return setReply(m);
+  if (a === 'save') return toggleSave(m);
+  if (a === 'more') return msgMenu(anchor, m);
+}
+function msgMenu(anchor, m) {
+  const mine = m.userId === S.me.id;
+  const menu = popMenu(anchor, `
+    <div class="mi-react">${['👍', '❤️', '🔥', '😂', '😮', '🙏', '✅', '🚀'].map((e) => `<button data-e="${e}">${e}</button>`).join('')}</div><hr>
+    <div class="mi" data-a="reply">${icon('reply', 16)} Reply</div>
+    <div class="mi" data-a="save">${icon(S.saved.has(m.id) ? 'bookmarkFill' : 'bookmark', 16)} ${S.saved.has(m.id) ? 'Remove from saved' : 'Save for later'}</div>
+    <div class="mi" data-a="pin">${icon('pin', 16)} ${m.pinnedBy ? 'Unpin from channel' : 'Pin to channel'}</div>
+    <div class="mi" data-a="unread">${icon('unread', 16)} Mark unread</div><hr>
+    ${m.body ? `<div class="mi" data-a="copy">${icon('copy', 16)} Copy text</div>` : ''}
+    <div class="mi" data-a="link">${icon('link', 16)} Copy link</div>
+    ${mine && m.body !== undefined ? `<hr><div class="mi" data-a="edit">${icon('edit', 16)} Edit message <span class="kbd" style="margin-left:auto">↑</span></div>` : ''}
+    ${mine || isOwner() ? `<div class="mi danger" data-a="delete">${icon('trash', 16)} Delete message</div>` : ''}`, 'below');
+  menu.classList.add('msg-menu');
+  menu.onclick = (e) => {
+    const em = e.target.closest('[data-e]')?.dataset.e;
+    if (em) { menu.remove(); send({ t: 'react', messageId: m.id, emoji: em }); return; }
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    menu.remove();
+    ({
+      reply: () => setReply(m),
+      save: () => toggleSave(m),
+      pin: () => send({ t: 'pin', messageId: m.id }),
+      unread: () => markUnreadFrom(m),
+      copy: () => { navigator.clipboard.writeText(m.body); toast('Copied'); },
+      link: () => { navigator.clipboard.writeText(`${location.origin}/app?open=${m.channelId}&msg=${m.id}`); toast('Link copied'); },
+      edit: () => startEdit(m),
+      delete: () => confirmDelete(m),
+    })[a]?.();
+  };
+}
+function setReply(m) {
+  S.reply = m ? { id: m.id, channelId: m.channelId } : null;
+  const bar = $('#replyBar'); if (!bar) return;
+  if (!m) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
+  bar.innerHTML = `${icon('reply', 14)}<span>Replying to <b>${esc(user(m.userId).name.split(' ')[0])}</b> <em>${esc((m.body || '📎 Attachment').slice(0, 90))}</em></span><button class="icon-btn" id="replyX" title="Cancel (Esc)">${icon('x', 14)}</button>`;
+  bar.classList.add('show');
+  $('#replyX').onclick = () => setReply(null);
+  $('#input').focus();
+}
+async function toggleSave(m) {
+  const r = await api('/api/saved', { method: 'POST', body: { messageId: m.id } }).catch((e) => { toast(e.message); return null; });
+  if (!r) return;
+  r.saved ? S.saved.add(m.id) : S.saved.delete(m.id);
+  toast(r.saved ? 'Saved for later 🔖' : 'Removed from saved');
+  renderFeed({ keep: true });
+}
+function markUnreadFrom(m) {
+  const list = S.messages.get(S.channel) || [];
+  const n = list.filter((x) => x.at >= m.at && x.userId !== S.me.id).length || 1;
+  const d = S.dms.find((x) => x.id === m.channelId);
+  if (d) { d.unread = n; api(`/api/channels/${m.channelId}/read`, { method: 'POST', body: { at: m.at - 1 } }).catch(() => {}); renderDMs(); }
+  else { S.unread.set(m.channelId, n); renderChannels(); }
+  updateTitle();
+  toast('Marked unread from here');
+}
+function startEdit(m) {
+  const el = $(`.msg[data-id="${m.id}"]`); if (!el) return;
+  $$('.msg.editing').forEach((x) => x.classList.remove('editing'));
+  el.classList.add('editing');
+  const host = el.querySelector('.body') || el.querySelector(':scope > div');
+  const box = document.createElement('div');
+  box.className = 'edit-box';
+  box.innerHTML = `<textarea rows="1">${esc(m.body)}</textarea><div class="edit-bar"><span>Esc to cancel · Enter to save</span><button class="btn btn-secondary" data-x>Cancel</button><button class="btn btn-primary" data-s>Save</button></div>`;
+  host.replaceWith(box);
+  const ta = box.querySelector('textarea');
+  const fit = () => { ta.style.height = 'auto'; ta.style.height = Math.min(320, ta.scrollHeight) + 'px'; };
+  fit(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  const done = () => { el.classList.remove('editing'); renderFeed({ keep: true }); $('#input').focus(); };
+  const save = () => {
+    const v = ta.value.trim();
+    if (!v && !(m.files || []).length) return confirmDelete(m);
+    if (v !== m.body) { send({ t: 'edit', messageId: m.id, body: v }); m.body = v; m.editedAt = Date.now(); }
+    done();
+  };
+  ta.oninput = fit;
+  ta.onkeydown = (e) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); done(); }
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); }
+  };
+  box.querySelector('[data-x]').onclick = done;
+  box.querySelector('[data-s]').onclick = save;
+}
+function confirmDelete(m) {
+  sheet(`<h3>Delete message?</h3><p class="sub">This can’t be undone. It disappears for everyone.</p>
+    <div class="del-preview">${avatar(user(m.userId))}<div><b>${esc(user(m.userId).name)}</b><span>${esc((m.body || '📎 Attachment').slice(0, 200))}</span></div></div>
+    <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary danger-btn" id="delGo">Delete</button></div>`, (el) => {
+    $('#delGo', el).onclick = () => { send({ t: 'delete', messageId: m.id }); closeScrim(); toast('Message deleted'); };
+    $('#delGo', el).focus();
+  });
+}
+function flashMsg(id) {
+  const el = $(`.msg[data-id="${id}"]`);
+  if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); }
+  else Social.jump({ read: true, channelId: S.channel, messageId: id });
+}
+function msgListSheet(title, sub, items, empty) {
+  sheet(`<h3>${title}</h3><p class="sub">${sub}</p><div class="msg-list">${items.map((m) => `
+      <button class="ml-item" data-ch="${m.channelId}" data-id="${m.id}" data-team="${m.teamId || ''}" data-dm="${m.dm ? 1 : ''}">
+        ${avatar(m.user || user(m.userId))}<div><div class="ml-top"><b>${esc((m.user || user(m.userId)).name)}</b><span>${m.channelName ? '#' + esc(m.channelName) + ' · ' : ''}${new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></div>
+        <span class="ml-body">${esc((m.body || '📎 Attachment').slice(0, 220))}</span></div></button>`).join('') || `<div class="ml-empty">${empty}</div>`}</div>
+    <div class="row"><button type="button" class="btn btn-secondary" data-close>Close</button></div>`, (el) => {
+    $$('.ml-item', el).forEach((b) => b.onclick = () => {
+      closeScrim();
+      Social.jump({ read: true, channelId: Number(b.dataset.ch), messageId: Number(b.dataset.id), teamId: Number(b.dataset.team) || null, dm: !!b.dataset.dm });
+    });
+  });
+}
+async function sheetPins(channelId) {
+  const r = await api(`/api/channels/${channelId}/pins`).catch(() => ({ pins: [] }));
+  const c = channel(channelId);
+  msgListSheet(`${icon('pin', 18)} Pinned`, `In ${c?.dm ? esc(c.name) : '#' + esc(c?.name || '')}`, r.pins, 'Nothing pinned yet. Use ⋯ → Pin to channel on any message.');
+}
+async function sheetSaved() {
+  const r = await api('/api/saved').catch(() => ({ saved: [] }));
+  msgListSheet(`${icon('bookmark', 18)} Saved for later`, 'Only you can see this list.', r.saved, 'Nothing saved. Tap 🔖 on any message to keep it here.');
+}
+// right-click and long-press open the ⋯ menu
+document.addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('.feed .msg[data-id]');
+  if (!el || e.target.closest('a, .edit-box, video, audio') || Number(el.dataset.id) < 0) return;
+  e.preventDefault();
+  const m = msgById(Number(el.dataset.id)); if (!m) return;
+  const anchor = document.createElement('span');
+  Object.assign(anchor.style, { position: 'fixed', left: e.clientX + 'px', top: e.clientY + 'px', width: '1px', height: '1px' });
+  document.body.appendChild(anchor); msgMenu(anchor, m); setTimeout(() => anchor.remove(), 0);
+});
+let pressT = null;
+document.addEventListener('touchstart', (e) => {
+  const el = e.target.closest('.feed .msg[data-id]');
+  if (!el || e.target.closest('a, button, .edit-box, video, audio') || Number(el.dataset.id) < 0) return;
+  pressT = setTimeout(() => { const m = msgById(Number(el.dataset.id)); if (m) { navigator.vibrate?.(12); msgMenu(el.querySelector('.meta') || el, m); } }, 480);
+}, { passive: true });
+for (const ev of ['touchend', 'touchmove', 'touchcancel']) document.addEventListener(ev, () => clearTimeout(pressT), { passive: true });
 
 // ---- attachments
 const fmtSize = (b) => b >= 1048576 ? `${(b / 1048576).toFixed(1)} MB` : b >= 1024 ? `${Math.round(b / 1024)} KB` : `${b} B`;
@@ -619,6 +807,10 @@ $('#app').addEventListener('click', (e) => {
   if (r) { const id = Number(r.closest('.msg')?.dataset.id); if (id > 0) send({ t: 'react', messageId: id, emoji: r.dataset.react }); return; }
   const cp = e.target.closest('[data-copy]');
   if (cp) { navigator.clipboard.writeText(cp.closest('.code').querySelector('code').innerText); cp.innerHTML = `${icon('check', 13)} Copied`; setTimeout(() => cp.innerHTML = `${icon('copy', 13)} Copy`, 1400); return; }
+  const ma = e.target.closest('[data-msgact]');
+  if (ma) { const m = msgById(Number(ma.closest('.msg')?.dataset.id)); if (m) msgAction(ma.dataset.msgact, m, ma); return; }
+  const jm = e.target.closest('[data-jumpmsg]');
+  if (jm) { flashMsg(Number(jm.dataset.jumpmsg)); return; }
   const ct = e.target.closest('[data-copytext]');
   if (ct) { const id = Number(ct.closest('.msg').dataset.id); const m = (S.messages.get(S.channel) || []).find((x) => x.id === id); if (m) { navigator.clipboard.writeText(m.body); toast('Copied'); } return; }
   const lb = e.target.closest('[data-lightbox]');
@@ -767,6 +959,11 @@ function bindComposer() {
       if (e.key === 'Tab' || (e.key === 'Enter' && !input.value.includes(' '))) { e.preventDefault(); items[slashIdx]?.click(); return; }
       if (e.key === 'Escape') { slash.classList.remove('show'); return; }
     }
+    if (e.key === 'Escape' && S.reply) { setReply(null); return; }
+    if (e.key === 'ArrowUp' && !input.value && !Pending.length) {
+      const mine = [...(S.messages.get(S.channel) || [])].reverse().find((x) => x.userId === S.me.id && x.id > 0 && x.body);
+      if (mine) { e.preventDefault(); startEdit(mine); return; }
+    }
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       if (/^```/.test(input.value) && !/```\s*$/.test(input.value.slice(3))) return; // inside an open code fence: newline
       e.preventDefault(); submit();
@@ -784,10 +981,14 @@ function bindComposer() {
     if (!text && !ready.length) return;
     if (text.startsWith('/') && !ready.length && runCommand(text)) { input.value = ''; grow(); renderSlash(); return; }
     const nonce = Math.random().toString(36).slice(2);
-    if (!send({ t: 'msg', channelId: S.channel, body: text, files: ready.map((p) => p.upload.id), nonce })) return;
+    const replyTo = S.reply && S.reply.channelId === S.channel ? S.reply.id : null;
+    if (!send({ t: 'msg', channelId: S.channel, body: text, files: ready.map((p) => p.upload.id), replyTo, nonce })) return;
     const list = S.messages.get(S.channel) || [];
-    list.push({ id: -Date.now(), nonce, channelId: S.channel, userId: S.me.id, body: text, files: ready.map((p) => p.upload), at: serverNow(), reactions: {}, pending: true });
+    const rp = replyTo ? msgById(replyTo) : null;
+    list.push({ id: -Date.now(), nonce, channelId: S.channel, userId: S.me.id, body: text, files: ready.map((p) => p.upload), at: serverNow(), reactions: {}, pending: true,
+      replyTo: rp ? { id: rp.id, userId: rp.userId, body: rp.body.slice(0, 160), files: (rp.files || []).length } : null });
     S.messages.set(S.channel, list);
+    setReply(null);
     Tray.clear();
     input.value = ''; grow(); renderFeed(); scrollBottom(true);
   }
@@ -915,7 +1116,7 @@ function renderInspector() {
     : `<div class="call-ctl"><button class="cbtn green" id="cJoin">${icon('phone', 16)} ${callMembers.length ? 'Join call' : 'Start call'}</button></div>`;
   call += '</div>';
 
-  const music = FM.channelCardHTML(c);
+  const music = Meets.cardHTML(c) + FM.channelCardHTML(c);
 
   let people;
   if (c.dm) {
@@ -939,6 +1140,7 @@ function renderInspector() {
   $('#cOpen') && ($('#cOpen').onclick = () => { S.view = 'call'; renderHeader(); renderCallView(); if (window.innerWidth < 1100) setInspector(false); });
   $$('.member[data-uid]', el).forEach((a) => a.onclick = () => personMenu(a, Number(a.dataset.uid)));
   FM.wireChannelCard();
+  Meets.wireCard(c);
   Call.paintSpeaking();
 }
 
@@ -1313,6 +1515,10 @@ function openPalette() {
     { label: 'Edit profile', icon: 'user', run: sheetProfile },
     { label: 'Share a GitHub repo', icon: 'github', run: sheetRepos },
     { label: 'New direct message', icon: 'chat', run: sheetNewDM },
+    { label: 'Search everything', icon: 'search', run: () => Search.open() },
+    { label: 'Saved items', icon: 'bookmark', run: sheetSaved },
+    { label: 'Pinned in this channel', icon: 'pin', run: () => sheetPins(S.channel) },
+    { label: 'Schedule a meet here', icon: 'calendar', run: () => Meets.openScheduler(S.channel) },
     { label: 'Notification settings', icon: 'bell', run: () => Push.sheet() },
     { label: 'Install Hack Yap as an app', icon: 'download', run: () => Push.install() },
     { label: 'Sign out', icon: 'logout', run: signOut },
@@ -1344,6 +1550,7 @@ function openPalette() {
   draw(); q.focus();
 }
 document.addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && ['g', 'f'].includes(e.key.toLowerCase()) && !e.shiftKey) { e.preventDefault(); closeScrim(); Search.open(); return; }
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#scrim').classList.contains('show') ? closeScrim() : openPalette(); }
   else if (e.key === 'Escape') { if ($('#stage').classList.contains('show')) $('#stageClose').click(); else if ($('.menu')) $('.menu').remove(); else closeScrim(); }
   else if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
@@ -1530,6 +1737,10 @@ function popMenu(anchor, html, place = 'right') {
   const r = anchor.getBoundingClientRect();
   if (place === 'right') { m.style.left = r.right + 10 + 'px'; m.style.top = Math.max(10, r.bottom - m.offsetHeight) + 'px'; }
   else { m.style.left = r.left - m.offsetWidth + r.width + 'px'; m.style.top = r.bottom + 6 + 'px'; }
+  // keep it on screen
+  const W = window.innerWidth, H = window.innerHeight, mw = m.offsetWidth, mh = m.offsetHeight;
+  m.style.left = Math.max(8, Math.min(parseFloat(m.style.left), W - mw - 8)) + 'px';
+  if (parseFloat(m.style.top) + mh > H - 8) m.style.top = Math.max(8, r.top - mh - 6) + 'px';
   setTimeout(() => document.addEventListener('mousedown', function off(e) { if (!m.contains(e.target)) { m.remove(); document.removeEventListener('mousedown', off); } }), 0);
   return m;
 }
@@ -1582,8 +1793,10 @@ async function signOut() {
   FM.init();
   connect();
   loadDMs();
+  api('/api/saved/ids').then((r) => { S.saved = new Set(r.ids); }).catch(() => {});
   Social.init();
   Push.init();
+  Meets.init();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);

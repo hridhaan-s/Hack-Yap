@@ -484,3 +484,44 @@ a.member { color: var(--label-2); text-decoration: none !important; }
 .dm-start .avatar.xl + .avatar.xl { margin-top: -72px; margin-left: 46px; border: 3px solid #000; }
 .dm-start h3 { margin-top: 12px; }
 .main.call-mode .ch-head { order: -1; }
+
+/* ---------------------------------------------------------------- message options */
+.msg-tools button.on { color: var(--orange); }
+.msg.pinned { background: color-mix(in srgb, var(--orange) 5%, transparent); }
+.pin-flag { display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px; color: var(--orange); font-weight: 600; margin-bottom: 2px; }
+.edited { font-size: 11px; color: var(--label-3); }
+.reply-quote { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 4px; padding: 3px 10px 3px 8px; border: 0; border-left: 2px solid var(--fill-2); border-radius: 0 8px 8px 0; background: rgba(255,255,255,0.03); color: var(--label-2); font-size: 12.5px; cursor: pointer; text-align: left; overflow: hidden; }
+.reply-quote:hover { border-left-color: var(--blue); background: rgba(255,255,255,0.05); }
+.reply-quote .avatar { width: 16px; height: 16px; font-size: 8px; }
+.reply-quote b { color: var(--label); font-weight: 600; flex: none; }
+.reply-quote span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.reply-quote.gone { cursor: default; font-style: italic; color: var(--label-3); }
+.reply-bar { display: none; align-items: center; gap: 8px; padding: 8px 8px 0 14px; color: var(--blue); font-size: 12.5px; }
+.reply-bar.show { display: flex; }
+.reply-bar span { flex: 1; min-width: 0; color: var(--label-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reply-bar b { color: var(--label); } .reply-bar em { font-style: normal; color: var(--label-3); margin-left: 4px; }
+.reply-bar .icon-btn { width: 24px; height: 24px; }
+.msg.editing { background: rgba(10,132,255,0.06); }
+.edit-box { margin-top: 2px; }
+.edit-box textarea { width: 100%; border: 1px solid color-mix(in srgb, var(--blue) 60%, transparent); border-radius: 12px; background: #0b0b0c; color: var(--label); font: inherit; font-size: 15px; line-height: 1.45; padding: 10px 12px; resize: none; outline: none; }
+.edit-bar { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.edit-bar span { flex: 1; font-size: 11.5px; color: var(--label-3); }
+.edit-bar .btn { height: 30px; font-size: 13px; padding: 0 14px; }
+.menu.msg-menu { min-width: 250px; }
+.mi-react { display: flex; justify-content: space-between; gap: 2px; padding: 4px; }
+.mi-react button { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; font-size: 17px; cursor: pointer; display: grid; place-items: center; }
+.mi-react button:hover { background: var(--fill-2); transform: scale(1.12); }
+.del-preview { display: flex; gap: 10px; padding: 12px; border-radius: 12px; background: #000; border: 0.5px solid var(--separator); margin-bottom: 12px; }
+.del-preview .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
+.del-preview b { display: block; font-size: 13.5px; } .del-preview span { font-size: 13.5px; color: var(--label-2); overflow-wrap: anywhere; }
+.danger-btn { background: var(--red) !important; color: #fff !important; }
+.sheet h3 .icon { vertical-align: -3px; margin-right: 4px; }
+.msg-list { display: flex; flex-direction: column; gap: 2px; max-height: 56vh; overflow-y: auto; margin-bottom: 8px; }
+.ml-item { display: flex; gap: 10px; padding: 10px; border: 0; border-radius: 12px; background: none; color: var(--label); text-align: left; cursor: pointer; width: 100%; }
+.ml-item:hover { background: var(--fill); }
+.ml-item .avatar { width: 32px; height: 32px; font-size: 12px; flex: none; }
+.ml-item > div { min-width: 0; flex: 1; }
+.ml-top { display: flex; gap: 8px; align-items: baseline; } .ml-top b { font-size: 13.5px; } .ml-top span { font-size: 11.5px; color: var(--label-3); }
+.ml-body { font-size: 13.5px; color: var(--label-2); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.ml-empty { padding: 30px 10px; text-align: center; color: var(--label-3); font-size: 14px; }
+@media (max-width: 760px) { #pinsBtn, #schedBtn { display: none; } }
