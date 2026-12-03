@@ -80,6 +80,11 @@ const ICONS = {
   maximize: '<path d="M8 3H5a2 2 0 0 0-2 2v3M16 3h3a2 2 0 0 1 2 2v3M8 21H5a2 2 0 0 1-2-2v-3M16 21h3a2 2 0 0 0 2-2v-3"/>',
   camera: '<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/>',
   star: '<path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+  thread: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>',
 };
 const icon = (n, s = 18) => `<svg class="icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
@@ -160,6 +165,7 @@ function onEvent(m) {
       const list = S.messages.get(m.channelId);
       const msg = list && list.find((x) => x.id === m.messageId);
       if (msg) { msg.reactions = m.reactions; if (m.channelId === S.channel) renderFeed({ keep: true }); }
+      Spaces.onUpdate(m);
       break;
     }
     case 'presence': {
@@ -186,11 +192,12 @@ function onEvent(m) {
       break;
     }
     case 'channel':
-      if (m.teamId === S.team && !channel(m.channel.id)) { S.channels.push(m.channel); renderChannels(); }
+      if (m.teamId === S.team) Spaces.upsertChannel(m.channel);
       break;
     case 'call.state':
       if (m.members.length) S.calls[m.channelId] = m.members; else delete S.calls[m.channelId];
       renderChannels(); renderDMs(); renderHeader(); renderInspector(); renderCallPill(); renderCallView();
+      CallX.onState(m);
       break;
     case 'call.peers': Call.onPeers(m.peers); break;
     case 'call.signal': Call.onSignal(m.from, m.data); break;
@@ -203,6 +210,7 @@ function onEvent(m) {
       const x = (S.messages.get(m.channelId) || []).find((y) => y.id === m.messageId);
       if (x) { x.body = m.body; x.editedAt = m.editedAt; if (m.channelId === S.channel && !$('.msg.editing')) renderFeed({ keep: true }); }
       for (const list of S.messages.values()) for (const y of list) if (y.replyTo && y.replyTo.id === m.messageId) y.replyTo.body = m.body.slice(0, 160);
+      Spaces.onUpdate(m);
       break;
     }
     case 'msg.delete': {
@@ -212,6 +220,7 @@ function onEvent(m) {
       S.saved.delete(m.messageId);
       if (S.reply && S.reply.id === m.messageId) setReply(null);
       if (m.channelId === S.channel) renderFeed({ keep: true });
+      Spaces.onUpdate(m);
       break;
     }
     case 'msg.pin': {
@@ -220,6 +229,9 @@ function onEvent(m) {
       if (m.channelId === S.channel) renderHeader();
       break;
     }
+    default:
+      if (String(m.t).startsWith('callx.')) CallX.onEvent(m);
+      else Spaces.onEvent(m);
   }
 }
 
@@ -295,7 +307,7 @@ function renderRail() {
   const rail = $('#rail'); if (!rail) return;
   rail.innerHTML = `<a class="rail-logo" href="/" title="Hack Yap"><img src="/favicon.svg" alt="Hack Yap"></a>` + S.teams.map((t) => {
     const n = S.teamUnread.get(t.id) || 0;
-    return `<button class="team-btn ${t.id === S.team ? 'active' : ''}" data-team="${t.id}" style="--c:${esc(t.color)}" title="${esc(t.name)}">${esc(initial(t.name))}${n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
+    return `<button class="team-btn ${t.id === S.team ? 'active' : ''}" data-team="${t.id}" style="--c:${esc(t.color)}" title="${esc(t.name)}">${Spaces.teamBadge(t)}${n ? `<span class="dot">${n > 99 ? '99+' : n}</span>` : ''}</button>`;
   }).join('') + `<button class="rail-add" id="addTeam" title="Create or join a team">${icon('plus')}</button>
     <div class="rail-spacer"></div>
     <button class="me-btn" id="meBtn" title="${esc(S.me.name)}">${avatar(S.me)}<span class="presence ${wsReady ? 'on' : ''}"></span></button>`;
@@ -312,7 +324,7 @@ function renderChannels() {
     const music = FM.channelLive(c.id);
     const cls = ['ch', c.id === S.channel && !FM.open ? 'active' : '', unread ? 'unread' : ''].join(' ');
     const live = inCall ? `<span class="live">${icon('volume', 13)}${inCall}</span>` : music ? `<span class="live">${icon('music', 12)}</span>` : '';
-    return `<button class="${cls}" data-ch="${c.id}"><span class="hash">#</span><span class="name">${esc(c.name)}</span>${live}${ment ? `<span class="badge">${ment}</span>` : ''}</button>`;
+    return `<button class="${cls}" data-ch="${c.id}"><span class="hash ${c.icon ? 'has-ico' : ''}">${Spaces.chIcon(c, 18)}</span><span class="name">${esc(c.name)}</span>${live}${ment ? `<span class="badge">${ment}</span>` : ''}</button>`;
   }).join('');
   $$('.ch', el).forEach((b) => b.onclick = () => openChannel(Number(b.dataset.ch)));
   updateTitle();
@@ -409,7 +421,7 @@ function renderHeader() {
     <button class="icon-btn menu-toggle" id="navToggle" title="Menu">${icon('menu')}</button>
     ${c.dm
       ? `<span class="head-av">${avatar(o[0] || S.me)}${o.some((u) => u.online) ? '<span class="presence on"></span>' : ''}</span><h1>${esc(c.name)}</h1>`
-      : `<h1><span class="hash">#</span>${esc(c.name)}</h1>`}
+      : `<button class="ch-title" id="chTitle" title="Channel details">${c.icon ? `<img class="head-ico" src="${esc(c.icon)}" alt="">` : `<span class="hash">${c.private ? icon('lock', 17) : '#'}</span>`}<h1>${esc(c.name)}</h1>${icon('chevron', 13)}</button>`}
     <div class="topic">${esc(c.topic || '')}</div>
     <div class="tools">
       ${mine ? `<div class="seg view-seg"><button class="${S.view === 'chat' ? 'on' : ''}" data-view="chat">${icon('chat', 14)}<span>Chat</span></button><button class="${S.view === 'call' ? 'on' : ''}" data-view="call">${icon('video', 14)}<span>Call</span></button></div>` : ''}
@@ -424,6 +436,7 @@ function renderHeader() {
   $('#pingBtn') && ($('#pingBtn').onclick = () => Social.ping(o[0].id));
   $('#schedBtn').onclick = () => Meets.openScheduler(c.id);
   $('#pinsBtn').onclick = () => sheetPins(c.id);
+  $('#chTitle') && ($('#chTitle').onclick = () => Spaces.channelSheet(c.id));
   $('#inspBtn').onclick = () => setInspector(!S.inspector);
   $('#navToggle').onclick = () => $('#app').classList.toggle('nav-open');
   $$('[data-view]', el).forEach((b) => b.onclick = () => { S.view = b.dataset.view; renderHeader(); renderCallView(); });
@@ -562,13 +575,14 @@ function messageHTML(m, prev) {
     ${first || m.replyTo ? avatar(u) : `<div class="gutter">${timeOf(m.at)}</div>`}
     <div>
       ${m.pinnedBy ? `<div class="pin-flag">${icon('pin', 11)} Pinned by ${m.pinnedBy === S.me.id ? 'you' : esc(user(m.pinnedBy).name.split(' ')[0])}</div>` : ''}
-      ${rq}
+      ${rq}${Spaces.threadRefHTML(m)}
       ${first || m.replyTo ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
       ${m.body ? `<div class="body">${body}${m.editedAt ? ' <span class="edited" title="Edited ' + esc(new Date(m.editedAt).toLocaleString()) + '">(edited)</span>' : ''}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
-      ${reacts ? `<div class="reactions">${reacts}</div>` : ''}
+      ${reacts ? `<div class="reactions">${reacts}</div>` : ''}${Spaces.threadSummaryHTML(m)}
     </div>
     ${m.pending ? '' : `<div class="msg-tools">${['👍', '🔥', '😂', '✅'].map((e) => `<button data-react="${e}" title="React">${e}</button>`).join('')}
-      <button data-msgact="reply" title="Reply">${icon('reply', 15)}</button>
+      ${m.threadRoot ? '' : `<button data-msgact="thread" title="Reply in thread">${icon('thread', 15)}</button>`}
+      <button data-msgact="reply" title="Quote reply">${icon('reply', 15)}</button>
       ${S.saved.has(m.id) ? `<button data-msgact="save" title="Remove from saved" class="on">${icon('bookmarkFill', 15)}</button>` : `<button data-msgact="save" title="Save for later">${icon('bookmark', 15)}</button>`}
       <button data-msgact="more" title="More">${icon('dots', 15)}</button></div>`}
   </div>`;
@@ -579,6 +593,7 @@ const msgById = (id) => (S.messages.get(S.channel) || []).find((x) => x.id === i
 const isOwner = () => teamOf(S.team)?.role === 'owner' && !channel(S.channel)?.dm;
 function msgAction(a, m, anchor) {
   if (a === 'reply') return setReply(m);
+  if (a === 'thread') return Spaces.openThread(m.id);
   if (a === 'save') return toggleSave(m);
   if (a === 'more') return msgMenu(anchor, m);
 }
@@ -586,7 +601,8 @@ function msgMenu(anchor, m) {
   const mine = m.userId === S.me.id;
   const menu = popMenu(anchor, `
     <div class="mi-react">${['👍', '❤️', '🔥', '😂', '😮', '🙏', '✅', '🚀'].map((e) => `<button data-e="${e}">${e}</button>`).join('')}</div><hr>
-    <div class="mi" data-a="reply">${icon('reply', 16)} Reply</div>
+    ${m.threadRoot ? '' : `<div class="mi" data-a="thread">${icon('thread', 16)} Reply in thread</div>`}
+    <div class="mi" data-a="reply">${icon('reply', 16)} Quote reply</div>
     <div class="mi" data-a="save">${icon(S.saved.has(m.id) ? 'bookmarkFill' : 'bookmark', 16)} ${S.saved.has(m.id) ? 'Remove from saved' : 'Save for later'}</div>
     <div class="mi" data-a="pin">${icon('pin', 16)} ${m.pinnedBy ? 'Unpin from channel' : 'Pin to channel'}</div>
     <div class="mi" data-a="unread">${icon('unread', 16)} Mark unread</div><hr>
@@ -602,6 +618,7 @@ function msgMenu(anchor, m) {
     menu.remove();
     ({
       reply: () => setReply(m),
+      thread: () => Spaces.openThread(m.id),
       save: () => toggleSave(m),
       pin: () => send({ t: 'pin', messageId: m.id }),
       unread: () => markUnreadFrom(m),
@@ -809,6 +826,8 @@ $('#app').addEventListener('click', (e) => {
   if (cp) { navigator.clipboard.writeText(cp.closest('.code').querySelector('code').innerText); cp.innerHTML = `${icon('check', 13)} Copied`; setTimeout(() => cp.innerHTML = `${icon('copy', 13)} Copy`, 1400); return; }
   const ma = e.target.closest('[data-msgact]');
   if (ma) { const m = msgById(Number(ma.closest('.msg')?.dataset.id)); if (m) msgAction(ma.dataset.msgact, m, ma); return; }
+  const th = e.target.closest('[data-thread]');
+  if (th) { Spaces.openThread(Number(th.dataset.thread)); return; }
   const jm = e.target.closest('[data-jumpmsg]');
   if (jm) { flashMsg(Number(jm.dataset.jumpmsg)); return; }
   const ct = e.target.closest('[data-copytext]');
@@ -846,6 +865,7 @@ async function onFeedScroll() {
 
 function onMessage(m) {
   const msg = m.message;
+  if (Spaces.onMessage(m)) return; // thread-only reply: lives in the thread panel
   const isDM = !!m.dm;
   if (!isDM && m.teamId !== S.team) {
     if (msg.userId !== S.me.id) { S.teamUnread.set(m.teamId, (S.teamUnread.get(m.teamId) || 0) + 1); renderRail(); updateTitle(); }
@@ -1189,6 +1209,7 @@ const Call = {
     if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission().catch(() => {});
     if (S.channel !== channelId) openChannel(channelId);
     renderHeader(); renderInspector(); renderCallPill(); renderCallView();
+    CallX.onJoin(channelId);
   },
 
   leave(silent) {
@@ -1201,6 +1222,7 @@ const Call = {
     S.view = 'chat';
     this.closePip();
     renderHeader(); renderInspector(); renderCallPill(); renderCallView();
+    CallX.onLeave();
   },
 
   onPeers(peers) { for (const cid of peers) this.peer(cid); },
@@ -1309,6 +1331,7 @@ const Call = {
       this.cam = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 }, ...(this.dev.cam ? { deviceId: { exact: this.dev.cam } } : {}) } });
     } catch { toast('Camera blocked or not found'); return; }
     const track = this.cam.getVideoTracks()[0];
+    if (!track) { this.cam.getTracks().forEach((t) => t.stop()); this.cam = null; toast('No camera found'); return; }
     track.onended = () => { if (this.cam) this.toggleCam(); };
     for (const p of this.peers.values()) p.camSender = this.tune(p.pc.addTrack(track, this.cam), 'cam');
     send({ t: 'call.update', cam: true, camStream: this.cam.id });
@@ -1550,6 +1573,7 @@ function renderCallView() {
   el.ondblclick = (e) => { const v = e.target.closest('.tile video'); if (v) (v.requestFullscreen?.() || v.webkitEnterFullscreen?.()); };
   Call.paintSpeaking();
   paintQuality();
+  CallX.afterRender(el);
 }
 setInterval(() => { const t = $('#cvTime'); if (t && Call.channelId) t.textContent = clock((Date.now() - Call.startedAt) / 1000); }, 1000);
 
@@ -1666,7 +1690,8 @@ function sheet(html, onMount) {
   $$('[data-close]', s).forEach((b) => b.onclick = closeScrim);
 }
 
-function sheetNewChannel() {
+function sheetNewChannel() { return Spaces.newChannel(); }
+function sheetNewChannelOld() {
   sheet(`<h3>New channel</h3><p class="sub">Channels are where your team talks about a topic.</p>
     <form id="f"><div class="field"><label>Name</label><input class="input" id="n" placeholder="e.g. ctf-night" maxlength="30"></div>
     <div class="field"><label>Topic <span style="color:var(--label-3)">(optional)</span></label><input class="input" id="tp" placeholder="What’s it for?"></div>
@@ -1693,11 +1718,20 @@ function sheetInvite() {
   });
 }
 
-function sheetTeam() {
-  let mode = 'create';
+function sheetTeam(start) {
+  let mode = start || 'discover';
   const draw = (el) => {
-    el.innerHTML = `<h3>${mode === 'create' ? 'Create a team' : 'Join a team'}</h3><p class="sub">${mode === 'create' ? 'A new space with #general, #build-log and #lounge.' : 'Paste an invite link or code.'}</p>
-      <div class="seg" style="margin-bottom:14px"><button type="button" class="${mode === 'create' ? 'on' : ''}" data-m="create">Create</button><button type="button" class="${mode === 'join' ? 'on' : ''}" data-m="join">Join</button></div>
+    const seg = `<div class="seg" style="margin-bottom:14px"><button type="button" class="${mode === 'discover' ? 'on' : ''}" data-m="discover">${icon('compass', 14)} Discover</button><button type="button" class="${mode === 'create' ? 'on' : ''}" data-m="create">Create</button><button type="button" class="${mode === 'join' ? 'on' : ''}" data-m="join">Join with invite</button></div>`;
+    if (mode === 'discover') {
+      el.innerHTML = `<h3>Find a workspace</h3><p class="sub">Public workspaces anyone can join. Invite-only ones stay hidden.</p>${seg}${Spaces.discoverHTML()}
+        <div class="row"><button type="button" class="btn btn-secondary" data-close>Close</button></div>`;
+      $$('[data-m]', el).forEach((b) => b.onclick = () => { mode = b.dataset.m; draw(el); });
+      $$('[data-close]', el).forEach((b) => b.onclick = closeScrim);
+      Spaces.wireDiscover(el); $('#dq', el).focus();
+      return;
+    }
+    el.innerHTML = `<h3>${mode === 'create' ? 'Create a workspace' : 'Join a workspace'}</h3><p class="sub">${mode === 'create' ? 'A new space with #general, #build-log and #lounge.' : 'Paste an invite link or code.'}</p>
+      ${seg}
       <form id="f"><input class="input" id="v" placeholder="${mode === 'create' ? 'Team name' : 'frequency.chat/join/abc1234'}">
       <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary">${mode === 'create' ? 'Create' : 'Join'}</button></div></form>`;
     $$('[data-m]', el).forEach((b) => b.onclick = () => { mode = b.dataset.m; draw(el); });
@@ -1863,13 +1897,14 @@ function meMenu(anchor) {
 }
 function teamMenu(anchor) {
   const m = popMenu(anchor, `
+    <div class="mi" data-a="settings">${icon('gear', 16)} Workspace settings</div>
     <div class="mi" data-a="invite">${icon('link', 16)} Invite people</div>
-    <div class="mi" data-a="channel">${icon('plus', 16)} New channel</div>
-    <div class="mi" data-a="team">${icon('people', 16)} Create or join another team</div>`, 'below');
+    <div class="mi" data-a="channel">${icon('plus', 16)} New channel</div><hr>
+    <div class="mi" data-a="team">${icon('compass', 16)} Discover or create workspaces</div>`, 'below');
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     m.remove();
-    ({ invite: sheetInvite, channel: sheetNewChannel, team: sheetTeam })[a]();
+    ({ settings: () => Spaces.teamSettings(), invite: sheetInvite, channel: sheetNewChannel, team: () => sheetTeam() })[a]();
   };
 }
 async function signOut() {
@@ -1893,6 +1928,7 @@ async function signOut() {
   Social.init();
   Push.init();
   Meets.init();
+  CallX.init();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);

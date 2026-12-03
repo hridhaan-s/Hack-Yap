@@ -47,6 +47,7 @@ const Social = {
     if (n.kind === 'mention') return `${who} mentioned you ${where}`;
     if (n.kind === 'reaction') return `${who} reacted ${esc(n.body.split(' ')[0])} to your message`;
     if (n.kind === 'ping') return `${who} pinged you 👋`;
+    if (n.kind === 'thread') return `${who} replied in a thread ${where}`;
     if (n.kind === 'meet') return `📅 ${esc(n.body.split(' · ')[0] || 'Meet')}`;
     return `${who} ${esc(n.kind)}`;
   },
@@ -160,6 +161,7 @@ const Social = {
       await openChannel(n.channelId);
     }
     if (!n.messageId) return;
+    if (n.kind === 'thread' && typeof Spaces !== 'undefined') Spaces.openThread(n.messageId);
     for (let i = 0; i < 8; i++) {
       const el = $(`.msg[data-id="${n.messageId}"]`);
       if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); el.classList.add('flash'); setTimeout(() => el.classList.remove('flash'), 2200); return; }

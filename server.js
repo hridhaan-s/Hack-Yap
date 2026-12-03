@@ -59,7 +59,18 @@ CREATE TABLE IF NOT EXISTS reactions (
   const cols = (t) => new Set(db.prepare(`PRAGMA table_info(${t})`).all().map((c) => c.name));
   if (!cols('channels').has('kind')) db.exec(`ALTER TABLE channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'`);
   if (!cols('messages').has('files')) db.exec(`ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT ''`);
-  for (const [c, t] of [['edited_at', 'INTEGER'], ['deleted_at', 'INTEGER'], ['reply_to', 'INTEGER']]) if (!cols('messages').has(c)) db.exec(`ALTER TABLE messages ADD COLUMN ${c} ${t}`);
+  for (const [c, t] of [['edited_at', 'INTEGER'], ['deleted_at', 'INTEGER'], ['reply_to', 'INTEGER'], ['thread_root', 'INTEGER'], ['also_channel', 'INTEGER NOT NULL DEFAULT 0']])
+    if (!cols('messages').has(c)) db.exec(`ALTER TABLE messages ADD COLUMN ${c} ${t}`);
+  for (const [c, t] of [['icon', "TEXT NOT NULL DEFAULT ''"], ['is_private', 'INTEGER NOT NULL DEFAULT 0'], ['created_by', 'INTEGER']])
+    if (!cols('channels').has(c)) db.exec(`ALTER TABLE channels ADD COLUMN ${c} ${t}`);
+  for (const [c, t] of [['icon', "TEXT NOT NULL DEFAULT ''"], ['visibility', "TEXT NOT NULL DEFAULT 'invite'"], ['description', "TEXT NOT NULL DEFAULT ''"]])
+    if (!cols('teams').has(c)) db.exec(`ALTER TABLE teams ADD COLUMN ${c} ${t}`);
+  db.exec(`
+  CREATE INDEX IF NOT EXISTS messages_thread ON messages(thread_root);
+  CREATE TABLE IF NOT EXISTS channel_members (
+    channel_id INTEGER NOT NULL REFERENCES channels(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    added_at INTEGER NOT NULL, PRIMARY KEY (channel_id, user_id));
+  CREATE INDEX IF NOT EXISTS channel_members_by_user ON channel_members(user_id);`);
   db.exec(`
   CREATE TABLE IF NOT EXISTS pins (message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE, channel_id INTEGER NOT NULL, pinned_by INTEGER NOT NULL, at INTEGER NOT NULL);
   CREATE INDEX IF NOT EXISTS pins_by_channel ON pins(channel_id);
@@ -197,7 +208,7 @@ const inviteCode = () => crypto.randomBytes(5).toString('base64url').replace(/[-
 // ---------------------------------------------------------------- data access
 
 function teamsFor(userId) {
-  return q(`SELECT t.id, t.name, t.invite_code AS invite, t.color, m.role FROM teams t
+  return q(`SELECT t.id, t.name, t.invite_code AS invite, t.color, t.icon, t.visibility, t.description, m.role FROM teams t
             JOIN team_members m ON m.team_id = t.id WHERE m.user_id = ? ORDER BY m.joined_at`).all(userId);
 }
 function isMember(teamId, userId) {
@@ -207,14 +218,24 @@ function channelTeam(channelId) {
   const c = q('SELECT team_id FROM channels WHERE id = ?').get(channelId);
   return c ? c.team_id : null;
 }
-const channelInfo = (id) => q('SELECT id, team_id, kind FROM channels WHERE id = ?').get(Number(id)) || null;
+const channelInfo = (id) => q('SELECT id, team_id, kind, is_private FROM channels WHERE id = ?').get(Number(id)) || null;
+const isChannelMember = (channelId, userId) => !!q('SELECT 1 FROM channel_members WHERE channel_id = ? AND user_id = ?').get(channelId, userId);
+const chShape = (c) => ({ id: c.id, name: c.name, topic: c.topic || '', icon: c.icon || '', private: !!c.is_private, createdBy: c.created_by || null });
+const teamOwner = (teamId, userId) => !!q(`SELECT 1 FROM team_members WHERE team_id = ? AND user_id = ? AND role = 'owner'`).get(teamId, userId);
+const firstChannel = (teamId) => q(`SELECT MIN(id) AS id FROM channels WHERE team_id = ? AND kind != 'dm'`).get(teamId)?.id;
+/** Channel managers: the team's owners and whoever created the channel. */
+function canManageChannel(userId, channelId) {
+  const c = q('SELECT team_id, created_by, kind FROM channels WHERE id = ?').get(channelId);
+  return !!c && c.kind !== 'dm' && (teamOwner(c.team_id, userId) || c.created_by === userId);
+}
 const dmMembers = (channelId) => q('SELECT user_id FROM dm_members WHERE channel_id = ?').all(channelId).map((r) => r.user_id);
 /** Can this user see this channel? Team channels: team members. DMs: the people in it. */
 function channelAccess(userId, channelId) {
   const c = channelInfo(channelId);
   if (!c) return false;
   if (c.kind === 'dm') return !!q('SELECT 1 FROM dm_members WHERE channel_id = ? AND user_id = ?').get(c.id, userId);
-  return isMember(c.team_id, userId);
+  if (!isMember(c.team_id, userId)) return false;
+  return !c.is_private || isChannelMember(c.id, userId);
 }
 function sharesTeam(a, b) {
   return !!q('SELECT 1 FROM team_members x JOIN team_members y ON x.team_id = y.team_id WHERE x.user_id = ? AND y.user_id = ?').get(a, b);
@@ -243,7 +264,7 @@ function notifyUser(userId, kind, { actorId = null, channelId = null, messageId 
   for (const c of conns.values()) if (c.user.id === userId) emit(c.ws, { t: 'notif', n });
   const who = n.actor?.name || 'Someone';
   const title = kind === 'ping' ? `${who} pinged you 👋` : kind === 'mention' ? `${who} mentioned you${n.channelName ? ` in #${n.channelName}` : ''}`
-    : kind === 'reaction' ? `${who} reacted ${n.body.split(' ')[0]}` : who;
+    : kind === 'reaction' ? `${who} reacted ${n.body.split(' ')[0]}` : kind === 'thread' ? `${who} replied in a thread${n.channelName ? ` in #${n.channelName}` : ''}` : who;
   const text = kind === 'reaction' ? n.body.split(' ').slice(1).join(' ') : n.body;
   pushTo(userId, { title, body: text || (kind === 'ping' ? 'Tap to reply' : ''), tag: `n${n.id}`, icon: n.actor?.avatar || '/icons/icon-192.png',
     url: n.channelId ? `/app?open=${n.channelId}&msg=${n.messageId || ''}` : n.actor ? `/app?dm=${n.actor.id}` : '/app', urgent: kind === 'ping' });
@@ -252,12 +273,14 @@ function notifyUser(userId, kind, { actorId = null, channelId = null, messageId 
 function audience(channelId) {
   const c = channelInfo(channelId); if (!c) return [];
   if (c.kind === 'dm') return dmMembers(c.id);
+  if (c.is_private) return q(`SELECT cm.user_id FROM channel_members cm JOIN team_members tm ON tm.user_id = cm.user_id AND tm.team_id = ?
+    WHERE cm.channel_id = ?`).all(c.team_id, c.id).map((r) => r.user_id);
   return q('SELECT user_id FROM team_members WHERE team_id = ?').all(c.team_id).map((r) => r.user_id);
 }
 /** @handle, @here (everyone online) and @channel/@everyone (everyone) → notifications. */
 function notifyMentions(msg, sender) {
   const body = String(msg.body || '');
-  if (!body.includes('@')) return;
+  if (!body.includes('@')) return new Set();
   const aud = new Set(audience(msg.channel_id));
   const targets = new Set();
   const handles = [...body.matchAll(/(^|[^\w/])@([a-z0-9_]{2,20})\b/gi)].map((m) => m[2].toLowerCase());
@@ -268,6 +291,7 @@ function notifyMentions(msg, sender) {
   }
   targets.delete(sender.id);
   for (const u of [...targets].slice(0, 500)) notifyUser(u, 'mention', { actorId: sender.id, channelId: msg.channel_id, messageId: msg.id, body: body.slice(0, 200) });
+  return targets;
 }
 
 // ---- stories (24 h status)
@@ -319,8 +343,8 @@ function reactionsFor(ids) {
 }
 function messagesPage(channelId, before, limit = 60) {
   const rows = before
-    ? q('SELECT * FROM messages WHERE channel_id = ? AND id < ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?').all(channelId, before, limit)
-    : q('SELECT * FROM messages WHERE channel_id = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?').all(channelId, limit);
+    ? q('SELECT * FROM messages WHERE channel_id = ? AND id < ? AND deleted_at IS NULL AND (thread_root IS NULL OR also_channel = 1) ORDER BY id DESC LIMIT ?').all(channelId, before, limit)
+    : q('SELECT * FROM messages WHERE channel_id = ? AND deleted_at IS NULL AND (thread_root IS NULL OR also_channel = 1) ORDER BY id DESC LIMIT ?').all(channelId, limit);
   rows.reverse();
   const reacts = reactionsFor(rows.map((r) => r.id));
   return rows.map((r) => shapeMessage(r, reacts[r.id]));
@@ -335,8 +359,15 @@ const shapeMessage = (r, reactions = {}) => {
   }
   const pin = q('SELECT pinned_by FROM pins WHERE message_id = ?').get(r.id);
   return { id: r.id, channelId: r.channel_id, userId: r.user_id, body: r.body, kind: r.kind, at: r.created_at, reactions, files,
-    editedAt: r.edited_at || null, replyTo, pinnedBy: pin ? pin.pinned_by : null };
+    editedAt: r.edited_at || null, replyTo, pinnedBy: pin ? pin.pinned_by : null,
+    threadRoot: r.thread_root || null, alsoChannel: !!r.also_channel, thread: r.thread_root ? null : threadSummary(r.id) };
 };
+function threadSummary(rootId) {
+  const s = q('SELECT COUNT(*) AS n, MAX(created_at) AS last FROM messages WHERE thread_root = ? AND deleted_at IS NULL').get(rootId);
+  if (!s.n) return null;
+  const users = q(`SELECT user_id, MAX(id) AS m FROM messages WHERE thread_root = ? AND deleted_at IS NULL GROUP BY user_id ORDER BY m DESC LIMIT 3`).all(rootId).map((r) => r.user_id);
+  return { count: s.n, last: s.last, users };
+}
 /** May this user moderate (delete others' messages in) this channel? Team owners can. */
 function canModerate(userId, channelId) {
   const c = channelInfo(channelId);
@@ -672,7 +703,8 @@ const server = http.createServer(async (req, res) => {
     if ((m = p.match(/^\/api\/teams\/(\d+)$/)) && req.method === 'GET') {
       const teamId = Number(m[1]);
       if (!isMember(teamId, me.id)) return send(res, 403, { error: 'Not in this team.' });
-      const channels = q(`SELECT id, name, topic FROM channels WHERE team_id = ? AND kind != 'dm' ORDER BY id`).all(teamId);
+      const channels = q(`SELECT id, name, topic, icon, is_private, created_by FROM channels WHERE team_id = ? AND kind != 'dm'
+        AND (is_private = 0 OR id IN (SELECT channel_id FROM channel_members WHERE user_id = ?)) ORDER BY id`).all(teamId, me.id).map(chShape);
       const members = q(`SELECT u.id, u.handle, u.name, u.color, u.status, u.avatar_url, u.github, m.role FROM team_members m JOIN users u ON u.id = m.user_id WHERE m.team_id = ? ORDER BY u.name`).all(teamId)
         .map((u) => ({ ...publicUser(u), role: u.role, online: onlineUsers.has(u.id) }));
       const calls = {};
@@ -685,10 +717,152 @@ const server = http.createServer(async (req, res) => {
       const b = await readJson(req);
       const name = String(b.name || '').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30);
       if (!name) return send(res, 400, { error: 'Name the channel.' });
-      const r = q('INSERT INTO channels (team_id, name, topic, created_at) VALUES (?, ?, ?, ?)').run(teamId, name, String(b.topic || '').slice(0, 120), now());
-      const channel = { id: Number(r.lastInsertRowid), name, topic: String(b.topic || '') };
-      broadcastTeam(teamId, { t: 'channel', teamId, channel });
+      const priv = !!b.private;
+      const r = q('INSERT INTO channels (team_id, name, topic, is_private, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+        .run(teamId, name, String(b.topic || '').slice(0, 120), priv ? 1 : 0, me.id, now());
+      const id = Number(r.lastInsertRowid);
+      if (priv) {
+        const ins = q('INSERT OR IGNORE INTO channel_members (channel_id, user_id, added_at) VALUES (?, ?, ?)');
+        for (const u of new Set([me.id, ...(Array.isArray(b.memberIds) ? b.memberIds.map(Number) : [])])) if (isMember(teamId, u)) ins.run(id, u, now());
+      }
+      const channel = chShape(q('SELECT * FROM channels WHERE id = ?').get(id));
+      if (priv) for (const u of audience(id)) emitUser(u, { t: 'channel', teamId, channel });
+      else broadcastTeam(teamId, { t: 'channel', teamId, channel });
       return send(res, 200, { ok: true, channel });
+    }
+    if ((m = p.match(/^\/api\/channels\/(\d+)$/)) && (req.method === 'PATCH' || req.method === 'DELETE')) {
+      const ch = q('SELECT * FROM channels WHERE id = ?').get(Number(m[1]));
+      if (!ch || ch.kind === 'dm' || !channelAccess(me.id, ch.id)) return send(res, 404, { error: 'No such channel.' });
+      if (!canManageChannel(me.id, ch.id)) return send(res, 403, { error: 'Only the channel creator or a workspace owner can change this.' });
+      const before = new Set(audience(ch.id));
+      if (req.method === 'DELETE') {
+        if (ch.id === firstChannel(ch.team_id)) return send(res, 400, { error: 'The first channel can’t be deleted.' });
+        for (const u of before) emitUser(u, { t: 'channel.removed', teamId: ch.team_id, channelId: ch.id });
+        kickFromChannel(ch.id, () => true);
+        q('DELETE FROM channels WHERE id = ?').run(ch.id);
+        return send(res, 200, { ok: true });
+      }
+      const b = await readJson(req);
+      const next = { name: ch.name, topic: ch.topic, icon: ch.icon, is_private: ch.is_private };
+      if ('name' in b) { const n = String(b.name || '').trim().toLowerCase().replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30); if (!n) return send(res, 400, { error: 'Name the channel.' }); next.name = n; }
+      if ('topic' in b) next.topic = String(b.topic || '').slice(0, 120);
+      if (b.iconUpload) {
+        const u = q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(b.iconUpload), me.id);
+        if (!u || !/^image\/(png|jpeg|webp|gif)$/.test(u.mime)) return send(res, 400, { error: 'Icons must be PNG, JPG, WebP or GIF.' });
+        next.icon = uploadShape(u).url;
+      }
+      if (b.removeIcon) next.icon = '';
+      if ('private' in b) {
+        if (b.private && ch.id === firstChannel(ch.team_id)) return send(res, 400, { error: 'The first channel stays public so everyone has somewhere to land.' });
+        next.is_private = b.private ? 1 : 0;
+        if (b.private && !ch.is_private) {
+          q('DELETE FROM channel_members WHERE channel_id = ?').run(ch.id);
+          const ins = q('INSERT OR IGNORE INTO channel_members (channel_id, user_id, added_at) VALUES (?, ?, ?)');
+          for (const u of new Set([me.id, ...(Array.isArray(b.memberIds) ? b.memberIds.map(Number) : [])])) if (isMember(ch.team_id, u)) ins.run(ch.id, u, now());
+        }
+      }
+      q('UPDATE channels SET name = ?, topic = ?, icon = ?, is_private = ? WHERE id = ?').run(next.name, next.topic, next.icon, next.is_private, ch.id);
+      syncChannelAudience(ch.id, before);
+      return send(res, 200, { ok: true, channel: chShape(q('SELECT * FROM channels WHERE id = ?').get(ch.id)) });
+    }
+    if ((m = p.match(/^\/api\/channels\/(\d+)\/members$/)) && req.method === 'GET') {
+      const ch = channelInfo(Number(m[1]));
+      if (!ch || !channelAccess(me.id, ch.id)) return send(res, 404, { error: 'No such channel.' });
+      const ids = audience(ch.id);
+      const users = ids.length ? q(`SELECT id, handle, name, color, status, avatar_url, github FROM users WHERE id IN (${ids.map(() => '?').join(',')}) ORDER BY name`).all(...ids) : [];
+      return send(res, 200, { private: !!ch.is_private, members: users.map((u) => ({ ...publicUser(u), online: onlineUsers.has(u.id) })), canManage: canManageChannel(me.id, ch.id) });
+    }
+    if ((m = p.match(/^\/api\/channels\/(\d+)\/members(?:\/(\d+))?$/)) && (req.method === 'POST' || req.method === 'DELETE')) {
+      const ch = channelInfo(Number(m[1]));
+      if (!ch || ch.kind === 'dm' || !channelAccess(me.id, ch.id)) return send(res, 404, { error: 'No such channel.' });
+      if (!ch.is_private) return send(res, 400, { error: 'Public channels include everyone in the workspace.' });
+      const before = new Set(audience(ch.id));
+      if (req.method === 'POST') {
+        const ids = (await readJson(req)).userIds;
+        const ins = q('INSERT OR IGNORE INTO channel_members (channel_id, user_id, added_at) VALUES (?, ?, ?)');
+        for (const u of (Array.isArray(ids) ? ids.map(Number) : [])) if (isMember(ch.team_id, u)) ins.run(ch.id, u, now());
+      }
+      if (req.method === 'DELETE') {
+        const target = Number(m[2]);
+        if (target !== me.id && !canManageChannel(me.id, ch.id)) return send(res, 403, { error: 'Only the channel creator or a workspace owner can remove people.' });
+        q('DELETE FROM channel_members WHERE channel_id = ? AND user_id = ?').run(ch.id, target);
+      }
+      syncChannelAudience(ch.id, before);
+      return send(res, 200, { ok: true, members: audience(ch.id).length });
+    }
+
+    // ---- workspace settings, members, discovery
+    if ((m = p.match(/^\/api\/teams\/(\d+)$/)) && req.method === 'PATCH') {
+      const teamId = Number(m[1]);
+      if (!teamOwner(teamId, me.id)) return send(res, 403, { error: 'Only workspace owners can change this.' });
+      const b = await readJson(req);
+      const t = q('SELECT * FROM teams WHERE id = ?').get(teamId);
+      const next = { name: t.name, description: t.description, icon: t.icon, visibility: t.visibility, invite_code: t.invite_code };
+      if ('name' in b) { const n = String(b.name || '').trim().slice(0, 40); if (!n) return send(res, 400, { error: 'Name your workspace.' }); next.name = n; }
+      if ('description' in b) next.description = String(b.description || '').slice(0, 200);
+      if ('visibility' in b) next.visibility = b.visibility === 'public' ? 'public' : 'invite';
+      if (b.iconUpload) {
+        const u = q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(b.iconUpload), me.id);
+        if (!u || !/^image\/(png|jpeg|webp|gif)$/.test(u.mime)) return send(res, 400, { error: 'Icons must be PNG, JPG, WebP or GIF.' });
+        next.icon = uploadShape(u).url;
+      }
+      if (b.removeIcon) next.icon = '';
+      if (b.resetInvite) next.invite_code = inviteCode();
+      q('UPDATE teams SET name = ?, description = ?, icon = ?, visibility = ?, invite_code = ? WHERE id = ?').run(next.name, next.description, next.icon, next.visibility, next.invite_code, teamId);
+      const team = { id: teamId, name: next.name, description: next.description, icon: next.icon, visibility: next.visibility, color: t.color, invite: next.invite_code };
+      broadcastTeam(teamId, { t: 'team', team });
+      return send(res, 200, { ok: true, team });
+    }
+    if ((m = p.match(/^\/api\/teams\/(\d+)\/members\/(\d+)$/)) && (req.method === 'DELETE' || req.method === 'PATCH')) {
+      const teamId = Number(m[1]), target = Number(m[2]);
+      if (!isMember(teamId, me.id) || !isMember(teamId, target)) return send(res, 404, { error: 'Not in this workspace.' });
+      const owners = q(`SELECT COUNT(*) AS n FROM team_members WHERE team_id = ? AND role = 'owner'`).get(teamId).n;
+      const targetOwner = teamOwner(teamId, target);
+      if (req.method === 'PATCH') {
+        if (!teamOwner(teamId, me.id)) return send(res, 403, { error: 'Only owners can change roles.' });
+        const role = (await readJson(req)).role === 'owner' ? 'owner' : 'member';
+        if (role === 'member' && targetOwner && owners <= 1) return send(res, 400, { error: 'A workspace needs at least one owner.' });
+        q('UPDATE team_members SET role = ? WHERE team_id = ? AND user_id = ?').run(role, teamId, target);
+        broadcastTeam(teamId, { t: 'role', teamId, userId: target, role });
+        return send(res, 200, { ok: true });
+      }
+      if (target !== me.id && !teamOwner(teamId, me.id)) return send(res, 403, { error: 'Only owners can remove people.' });
+      if (targetOwner && owners <= 1) return send(res, 400, { error: target === me.id ? 'Make someone else an owner before you leave.' : 'Can’t remove the last owner.' });
+      const chans = q(`SELECT id FROM channels WHERE team_id = ?`).all(teamId).map((r) => r.id);
+      for (const ch of chans) kickFromChannel(ch, (u) => u === target);
+      q('DELETE FROM team_members WHERE team_id = ? AND user_id = ?').run(teamId, target);
+      if (chans.length) q(`DELETE FROM channel_members WHERE user_id = ? AND channel_id IN (${chans.map(() => '?').join(',')})`).run(target, ...chans);
+      for (const c of conns.values()) if (c.user.id === target) { c.teams.delete(teamId); emit(c.ws, { t: 'team.removed', teamId }); }
+      broadcastTeam(teamId, { t: 'member.removed', teamId, userId: target });
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/teams/discover' && req.method === 'GET') {
+      const term = `%${String(url.searchParams.get('q') || '').trim().slice(0, 60).replace(/[%_]/g, '')}%`;
+      const rows = q(`SELECT t.id, t.name, t.description, t.icon, t.color, COUNT(tm.user_id) AS members,
+          MAX(CASE WHEN tm.user_id = ? THEN 1 ELSE 0 END) AS joined
+        FROM teams t LEFT JOIN team_members tm ON tm.team_id = t.id
+        WHERE t.visibility = 'public' AND t.invite_code != '__dm__' AND (t.name LIKE ? OR t.description LIKE ?)
+        GROUP BY t.id ORDER BY members DESC, t.created_at DESC LIMIT 40`).all(me.id, term, term);
+      return send(res, 200, { teams: rows.map((r) => ({ ...r, joined: !!r.joined })) });
+    }
+    if ((m = p.match(/^\/api\/teams\/(\d+)\/join$/)) && req.method === 'POST') {
+      const t = q(`SELECT id, name, visibility FROM teams WHERE id = ?`).get(Number(m[1]));
+      if (!t || t.visibility !== 'public') return send(res, 404, { error: 'That workspace is invite-only.' });
+      if (!isMember(t.id, me.id)) {
+        q('INSERT INTO team_members (team_id, user_id, role, joined_at) VALUES (?, ?, ?, ?)').run(t.id, me.id, 'member', now());
+        joinTeamSockets(me.id, t.id);
+        broadcastTeam(t.id, { t: 'member', teamId: t.id, user: publicUser(me), online: true });
+      }
+      return send(res, 200, { ok: true, teamId: t.id, name: t.name });
+    }
+
+    // ---- threads
+    if ((m = p.match(/^\/api\/messages\/(\d+)\/thread$/)) && req.method === 'GET') {
+      const root = q('SELECT * FROM messages WHERE id = ? AND deleted_at IS NULL').get(Number(m[1]));
+      if (!root || !channelAccess(me.id, root.channel_id)) return send(res, 404, { error: 'Thread not found.' });
+      const rows = q('SELECT * FROM messages WHERE thread_root = ? AND deleted_at IS NULL ORDER BY id').all(root.id);
+      const reacts = reactionsFor([root.id, ...rows.map((r) => r.id)]);
+      return send(res, 200, { root: shapeMessage(root, reacts[root.id]), replies: rows.map((r) => shapeMessage(r, reacts[r.id])) });
     }
     if ((m = p.match(/^\/api\/channels\/(\d+)\/messages$/)) && req.method === 'GET') {
       const channelId = Number(m[1]);
@@ -732,12 +906,26 @@ function broadcastTeam(teamId, obj, exceptCid) {
   const s = JSON.stringify(obj);
   for (const [cid, c] of conns) if (cid !== exceptCid && c.teams.has(teamId) && c.ws.readyState === 1) c.ws.send(s);
 }
+function emitUser(userId, obj) { for (const c of conns.values()) if (c.user.id === userId) emit(c.ws, obj); }
+/** Remove matching users from a channel's call (used when they lose access). */
+function kickFromChannel(channelId, match) {
+  for (const [cid, c] of conns) if (c.call === channelId && match(c.user.id)) { leaveCall(cid); emit(c.ws, { t: 'toast', text: 'You no longer have access to that channel.' }); }
+}
+/** After a privacy / membership change: tell newcomers about the channel, tell leavers it's gone. */
+function syncChannelAudience(channelId, before) {
+  const ch = q('SELECT * FROM channels WHERE id = ?').get(channelId);
+  const after = new Set(audience(channelId));
+  const shape = chShape(ch);
+  for (const u of after) emitUser(u, { t: 'channel', teamId: ch.team_id, channel: shape, updated: true });
+  for (const u of before) if (!after.has(u)) emitUser(u, { t: 'channel.removed', teamId: ch.team_id, channelId });
+  kickFromChannel(channelId, (u) => !after.has(u));
+}
 /** Send to everyone who can see a channel: its team, or the people in a DM. */
 function broadcastChannel(channelId, obj, exceptCid) {
   const c = channelInfo(channelId);
   if (!c) return;
-  if (c.kind !== 'dm') return broadcastTeam(c.team_id, obj, exceptCid);
-  const ids = new Set(dmMembers(c.id)), s = JSON.stringify(obj);
+  if (c.kind !== 'dm' && !c.is_private) return broadcastTeam(c.team_id, obj, exceptCid);
+  const ids = new Set(audience(c.id)), s = JSON.stringify(obj);
   for (const [cid, cn] of conns) if (cid !== exceptCid && ids.has(cn.user.id) && cn.ws.readyState === 1) cn.ws.send(s);
 }
 function broadcastToUserTeams(userId, obj) {
@@ -795,6 +983,7 @@ function handle(cid, m) {
   if (!conn) return;
   const me = conn.user;
   if (music.handleWs(cid, m)) return;
+  if (callx.handleWs(cid, m)) return;
 
   switch (m.t) {
     case 'msg': {
@@ -804,8 +993,10 @@ function handle(cid, m) {
         .map((id) => q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(id), me.id)).filter(Boolean).map(uploadShape);
       if (!body.trim() && !files.length) return;
       const parent = Number(m.replyTo) ? q('SELECT id FROM messages WHERE id = ? AND channel_id = ? AND deleted_at IS NULL').get(Number(m.replyTo), a.channelId) : null;
-      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, reply_to, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', parent ? parent.id : null, now());
+      const troot = Number(m.threadRoot) ? q('SELECT id, user_id FROM messages WHERE id = ? AND channel_id = ? AND deleted_at IS NULL AND thread_root IS NULL').get(Number(m.threadRoot), a.channelId) : null;
+      if (Number(m.threadRoot) && !troot) return;
+      const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, reply_to, thread_root, also_channel, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', parent ? parent.id : null, troot ? troot.id : null, troot && m.alsoChannel ? 1 : 0, now());
       const msg = shapeMessage(q('SELECT * FROM messages WHERE id = ?').get(Number(r.lastInsertRowid)));
       if (a.dm) {
         q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
@@ -813,7 +1004,14 @@ function handle(cid, m) {
           icon: me.avatar_url || '/icons/icon-192.png', url: `/app?open=${a.channelId}`, renotify: true });
       }
       broadcastChannel(a.channelId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId, dm: a.dm });
-      notifyMentions(q('SELECT * FROM messages WHERE id = ?').get(msg.id), me);
+      const mentioned = notifyMentions(q('SELECT * FROM messages WHERE id = ?').get(msg.id), me) || new Set();
+      if (troot) {
+        broadcastChannel(a.channelId, { t: 'thread', channelId: a.channelId, rootId: troot.id, thread: threadSummary(troot.id) });
+        const people = new Set([troot.user_id, ...q('SELECT DISTINCT user_id FROM messages WHERE thread_root = ? AND deleted_at IS NULL').all(troot.id).map((x) => x.user_id)]);
+        people.delete(me.id);
+        for (const u of people) if (!mentioned.has(u) && channelAccess(u, a.channelId))
+          notifyUser(u, 'thread', { actorId: me.id, channelId: a.channelId, messageId: troot.id, body: String(body || '📎 Attachment').slice(0, 180) });
+      }
       if (parent) {
         const pa = q('SELECT m.user_id, u.handle FROM messages m JOIN users u ON u.id = m.user_id WHERE m.id = ?').get(parent.id);
         const alreadyMentioned = pa && new RegExp(`(^|[^\\w/])@${pa.handle}\\b`, 'i').test(body);
@@ -1033,5 +1231,6 @@ async function githubCallback(req, res, url) {
 
 const search = require('./search')(moduleApi());
 const meets = require('./meets')(moduleApi());
+const callx = require('./callx')({ ...moduleApi(), callRooms, callMembers, userById: (id) => q('SELECT id, handle, name, color, status, avatar_url, github FROM users WHERE id = ?').get(id) });
 
 server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Hack Yap running → http://localhost:${PORT}`));

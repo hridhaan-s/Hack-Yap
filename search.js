@@ -164,7 +164,7 @@ module.exports = function createSearch(api) {
     const teamName = new Map(myTeams.map((t) => [t.id, t.name]));
     const chans = new Map();
     for (const c of q(`SELECT c.id, c.name, c.topic, c.team_id, c.kind FROM channels c JOIN team_members tm ON tm.team_id = c.team_id AND tm.user_id = ?
-      WHERE c.kind != 'dm'`).all(me.id)) chans.set(c.id, c);
+      WHERE c.kind != 'dm' AND (c.is_private = 0 OR c.id IN (SELECT channel_id FROM channel_members WHERE user_id = ?))`).all(me.id, me.id)) chans.set(c.id, c);
     for (const c of q(`SELECT c.id, c.name, c.topic, c.team_id, c.kind FROM channels c JOIN dm_members d ON d.channel_id = c.id AND d.user_id = ?
       WHERE c.kind = 'dm'`).all(me.id)) chans.set(c.id, c);
 

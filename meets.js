@@ -210,8 +210,9 @@ module.exports = function createMeets(api) {
         WHERE m.cancelled_at IS NULL AND m.starts_at + m.duration_min * 60000 > ? AND m.starts_at < ?
           AND (? IS NULL OR m.channel_id = ?)
           AND ((c.kind = 'dm' AND EXISTS (SELECT 1 FROM dm_members d WHERE d.channel_id = c.id AND d.user_id = ?))
-            OR (c.kind != 'dm' AND EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = c.team_id AND tm.user_id = ?)))
-        ORDER BY m.starts_at, m.id LIMIT 200`).all(t - 15 * MIN, t + 30 * DAY, channelId, channelId, me.id, me.id);
+            OR (c.kind != 'dm' AND EXISTS (SELECT 1 FROM team_members tm WHERE tm.team_id = c.team_id AND tm.user_id = ?)
+                AND (c.is_private = 0 OR EXISTS (SELECT 1 FROM channel_members cm WHERE cm.channel_id = c.id AND cm.user_id = ?))))
+        ORDER BY m.starts_at, m.id LIMIT 200`).all(t - 15 * MIN, t + 30 * DAY, channelId, channelId, me.id, me.id, me.id);
       send(res, 200, { meets: rows.map((m) => meetShape(m, me.id)), serverNow: t });
       return true;
     }

@@ -236,6 +236,78 @@ const find = (ws, t, f = () => true) => ws.inbox.find((m) => m.t === t && f(m));
   await call(`/api/channels/${dm.json.dm.id}/read`, { at: 1 }, a.cookie);
   ok((await call('/api/dms', null, a.cookie)).json.dms[0].unread >= 1, 'mark unread on a DM');
 
-  [wa, wb, wc].forEach((w) => w.close());
+  // ---- private channels, threads, workspace settings + discovery
+  const teamId = t.json.teamId;
+  const d = await call('/api/signup', { email: `d${rnd}@x.io`, password: 'hunter2hunter2', name: 'Dee', handle: `dee${rnd}` });
+  ok((await call('/api/teams/join', { code: invite }, d.cookie)).status === 200, 'D joins the workspace');
+  const wd = await sock(d.cookie);
+  await wait(150);
+  const pc = await call(`/api/teams/${teamId}/channels`, { name: 'secret-ops', private: true }, a.cookie);
+  ok(pc.status === 200 && pc.json.channel.private === true, 'create a private channel');
+  const secret = pc.json.channel.id;
+  await wait(150);
+  ok(!wd.inbox.some((x) => x.t === 'channel' && x.channel.id === secret), 'non-member is not told about the private channel');
+  ok(!(await call(`/api/teams/${teamId}`, null, d.cookie)).json.channels.some((x) => x.id === secret), 'private channel hidden from non-member channel list');
+  ok((await call(`/api/channels/${secret}/messages`, null, d.cookie)).status === 403, 'non-member cannot read private history');
+  const bId = (await call('/api/me', null, b.cookie)).json.user.id;
+  const dId = (await call('/api/me', null, d.cookie)).json.user.id;
+  ok((await call(`/api/channels/${secret}/members`, { userIds: [bId] }, a.cookie)).status === 200, 'add a member to the private channel');
+  await wait(150);
+  ok(wb.inbox.some((x) => x.t === 'channel' && x.channel.id === secret), 'added member is told about the channel');
+  wa.send(JSON.stringify({ t: 'msg', channelId: secret, body: 'classified zebra', nonce: 's1' }));
+  await wait(250);
+  ok(wb.inbox.some((x) => x.t === 'msg' && x.message.body === 'classified zebra'), 'member receives private message');
+  ok(!wd.inbox.some((x) => x.t === 'msg' && x.message.body === 'classified zebra'), 'non-member does not receive private message');
+  const zid = wb.inbox.find((x) => x.t === 'msg' && x.message.body === 'classified zebra').message.id;
+  const srD = await call('/api/search?q=zebra', null, d.cookie);
+  ok(!(srD.json.messages?.items || srD.json.messages || []).some?.((x) => x.id === zid) && !JSON.stringify(srD.json).includes('secret-ops'), 'search hides private messages + channel from non-members');
+  const srB = await call('/api/search?q=zebra', null, b.cookie);
+  ok(JSON.stringify(srB.json).includes(`"id":${zid}`), 'search finds private messages for members');
+  ok((await call(`/api/channels/${general}`, { private: true }, a.cookie, 'PATCH')).status === 400, 'first channel cannot go private');
+  ok((await call(`/api/channels/${secret}`, { name: 'hax' }, d.cookie, 'PATCH')).status === 404, 'non-member cannot rename private channel');
+  ok((await call(`/api/channels/${secret}/members/${bId}`, null, b.cookie, 'DELETE')).status === 200, 'member can leave a private channel');
+  await wait(150);
+  ok(wb.inbox.some((x) => x.t === 'channel.removed' && x.channelId === secret), 'leaver is told the channel is gone');
+  // convert public -> private
+  const pub = await call(`/api/teams/${teamId}/channels`, { name: 'was-public' }, a.cookie);
+  await wait(150);
+  ok(wd.inbox.some((x) => x.t === 'channel' && x.channel.id === pub.json.channel.id), 'public channel announced to everyone');
+  ok((await call(`/api/channels/${pub.json.channel.id}`, { private: true, memberIds: [] }, a.cookie, 'PATCH')).json.channel.private, 'convert channel to private');
+  await wait(150);
+  ok(wd.inbox.some((x) => x.t === 'channel.removed' && x.channelId === pub.json.channel.id), 'people outside are told it disappeared');
+
+  // threads
+  wa.send(JSON.stringify({ t: 'msg', channelId: general, body: 'thread starter', nonce: 'th0' }));
+  await wait(200);
+  const root = wb.inbox.filter((x) => x.t === 'msg' && x.message.body === 'thread starter').pop().message;
+  wb.send(JSON.stringify({ t: 'msg', channelId: general, body: 'in the thread', threadRoot: root.id, nonce: 'th1' }));
+  wd.send(JSON.stringify({ t: 'msg', channelId: general, body: 'also to channel', threadRoot: root.id, alsoChannel: true, nonce: 'th2' }));
+  await wait(300);
+  ok(wa.inbox.some((x) => x.t === 'thread' && x.rootId === root.id && x.thread.count === 2), 'thread summary broadcast with count');
+  ok(wa.inbox.some((x) => x.t === 'notif' && x.n.kind === 'thread'), 'thread starter notified of replies');
+  const feed = (await call(`/api/channels/${general}/messages`, null, a.cookie)).json.messages;
+  ok(!feed.some((x) => x.body === 'in the thread'), 'thread replies stay out of the channel feed');
+  ok(feed.some((x) => x.body === 'also to channel'), '“also send to channel” replies show in the feed');
+  ok(feed.find((x) => x.id === root.id).thread.count === 2, 'root carries reply count in history');
+  const th = await call(`/api/messages/${root.id}/thread`, null, a.cookie);
+  ok(th.json.replies.length === 2 && th.json.root.id === root.id, 'thread endpoint returns root + replies');
+  ok((await call(`/api/messages/${root.id}/thread`, null, c.cookie)).status === 404, 'outsider cannot read thread');
+
+  // workspace settings + discovery
+  ok((await call(`/api/teams/${teamId}`, { visibility: 'public' }, b.cookie, 'PATCH')).status === 403, 'members cannot change workspace settings');
+  const eve = (await call(`/api/teams/discover?q=Test`, null, c.cookie)).json.teams;
+  ok(!eve.some((x) => x.id === teamId), 'invite-only workspace hidden from discovery');
+  ok((await call(`/api/teams/${teamId}/join`, {}, c.cookie)).status === 404, 'cannot join invite-only workspace without code');
+  const upd = await call(`/api/teams/${teamId}`, { visibility: 'public', description: 'we build things' }, a.cookie, 'PATCH');
+  ok(upd.status === 200 && upd.json.team.visibility === 'public', 'owner makes the workspace public');
+  ok((await call(`/api/teams/discover?q=build`, null, c.cookie)).json.teams.some((x) => x.id === teamId), 'public workspace is discoverable');
+  ok((await call(`/api/teams/${teamId}/join`, {}, c.cookie)).status === 200, 'anyone can join a public workspace');
+  ok(!(await call(`/api/teams/${teamId}`, null, c.cookie)).json.channels.some((x) => x.id === secret), 'new joiner still cannot see private channels');
+  const eveId = (await call('/api/me', null, c.cookie)).json.user.id;
+  ok((await call(`/api/teams/${teamId}/members/${eveId}`, null, b.cookie, 'DELETE')).status === 403, 'members cannot kick people');
+  ok((await call(`/api/teams/${teamId}/members/${eveId}`, null, a.cookie, 'DELETE')).status === 200, 'owner can remove a member');
+  ok((await call(`/api/teams/${teamId}`, null, c.cookie)).status !== 200, 'removed member loses access');
+
+  [wa, wb, wc, wd].forEach((w) => w.close());
   console.log('done');
 })().catch((e) => { console.error(e); process.exit(1); });
