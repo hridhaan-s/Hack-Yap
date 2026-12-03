@@ -68,6 +68,20 @@ CREATE TABLE IF NOT EXISTS reactions (
     id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, name TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL,
     file TEXT NOT NULL, w INTEGER DEFAULT 0, h INTEGER DEFAULT 0, created_at INTEGER NOT NULL);`);
 }
+// stories (WhatsApp-style status) + notifications
+db.exec(`
+CREATE TABLE IF NOT EXISTS stories (
+  id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL,
+  upload_id TEXT, text TEXT NOT NULL DEFAULT '', bg TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS stories_live ON stories(expires_at);
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id TEXT NOT NULL REFERENCES stories(id) ON DELETE CASCADE, viewer_id INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (story_id, viewer_id));
+CREATE TABLE IF NOT EXISTS notifications (
+  id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, kind TEXT NOT NULL, actor_id INTEGER,
+  channel_id INTEGER, message_id INTEGER, body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, read_at INTEGER);
+CREATE INDEX IF NOT EXISTS notifications_by_user ON notifications(user_id, id);
+`);
+
 // DM channels need a team row to satisfy the channels.team_id foreign key; this hidden one never has members.
 const DM_TEAM = (() => {
   const t = db.prepare(`SELECT id FROM teams WHERE invite_code = '__dm__'`).get();
@@ -154,6 +168,65 @@ function dmShape(channelId, userId) {
   return { id: channelId, members, unread,
     last: last ? { body: last.body || (last.files ? '📎 Attachment' : ''), userId: last.user_id, at: last.created_at } : null };
 }
+// ---- notifications (Activity): mentions, pings, reactions
+function notifShape(n) {
+  const actor = n.actor_id ? q('SELECT id, handle, name, color, status, avatar_url, github FROM users WHERE id = ?').get(n.actor_id) : null;
+  const ch = n.channel_id ? channelInfo(n.channel_id) : null;
+  const chName = ch && ch.kind !== 'dm' ? q('SELECT name FROM channels WHERE id = ?').get(ch.id)?.name : null;
+  return { id: n.id, kind: n.kind, actor: actor && publicUser(actor), channelId: n.channel_id, channelName: chName, dm: ch?.kind === 'dm',
+    teamId: ch && ch.kind !== 'dm' ? ch.team_id : null, messageId: n.message_id, body: n.body, at: n.created_at, read: !!n.read_at };
+}
+function notifyUser(userId, kind, { actorId = null, channelId = null, messageId = null, body = '' } = {}) {
+  const r = q('INSERT INTO notifications (user_id, kind, actor_id, channel_id, message_id, body, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(userId, kind, actorId, channelId, messageId, String(body).slice(0, 300), now());
+  const n = notifShape(q('SELECT * FROM notifications WHERE id = ?').get(Number(r.lastInsertRowid)));
+  for (const c of conns.values()) if (c.user.id === userId) emit(c.ws, { t: 'notif', n });
+}
+/** Who can see a channel (user ids). */
+function audience(channelId) {
+  const c = channelInfo(channelId); if (!c) return [];
+  if (c.kind === 'dm') return dmMembers(c.id);
+  return q('SELECT user_id FROM team_members WHERE team_id = ?').all(c.team_id).map((r) => r.user_id);
+}
+/** @handle, @here (everyone online) and @channel/@everyone (everyone) → notifications. */
+function notifyMentions(msg, sender) {
+  const body = String(msg.body || '');
+  if (!body.includes('@')) return;
+  const aud = new Set(audience(msg.channel_id));
+  const targets = new Set();
+  const handles = [...body.matchAll(/(^|[^\w/])@([a-z0-9_]{2,20})\b/gi)].map((m) => m[2].toLowerCase());
+  for (const h of handles) {
+    if (h === 'here') for (const u of aud) { if (onlineUsers.has(u)) targets.add(u); }
+    else if (h === 'channel' || h === 'everyone') for (const u of aud) targets.add(u);
+    else { const u = q('SELECT id FROM users WHERE handle = ?').get(h); if (u && aud.has(u.id)) targets.add(u.id); }
+  }
+  targets.delete(sender.id);
+  for (const u of [...targets].slice(0, 500)) notifyUser(u, 'mention', { actorId: sender.id, channelId: msg.channel_id, messageId: msg.id, body: body.slice(0, 200) });
+}
+
+// ---- stories (24 h status)
+const STORY_BGS = ['ink', 'sunset', 'ocean', 'mint', 'grape', 'fire', 'mono'];
+function storyShape(st, viewerId) {
+  const up = st.upload_id ? q('SELECT * FROM uploads WHERE id = ?').get(st.upload_id) : null;
+  return { id: st.id, kind: st.kind, url: up ? uploadShape(up).url : null, mime: up?.mime || null, w: up?.w || 0, h: up?.h || 0,
+    text: st.text, bg: st.bg, at: st.created_at, expires: st.expires_at,
+    viewed: st.user_id === viewerId || !!q('SELECT 1 FROM story_views WHERE story_id = ? AND viewer_id = ?').get(st.id, viewerId),
+    views: st.user_id === viewerId ? q('SELECT COUNT(*) AS n FROM story_views WHERE story_id = ?').get(st.id).n : undefined };
+}
+function storyFeed(userId) {
+  const rows = q(`SELECT s.* FROM stories s WHERE s.expires_at > ? AND (s.user_id = ? OR EXISTS (
+      SELECT 1 FROM team_members x JOIN team_members y ON x.team_id = y.team_id WHERE x.user_id = ? AND y.user_id = s.user_id))
+    ORDER BY s.created_at`).all(now(), userId, userId);
+  const by = new Map();
+  for (const st of rows) { if (!by.has(st.user_id)) by.set(st.user_id, []); by.get(st.user_id).push(storyShape(st, userId)); }
+  const feed = [...by].map(([uid, stories]) => {
+    const u = q('SELECT id, handle, name, color, status, avatar_url, github FROM users WHERE id = ?').get(uid);
+    return { user: publicUser(u), stories, allViewed: stories.every((x) => x.viewed), latest: stories[stories.length - 1].at };
+  });
+  return feed.sort((a, b) => (b.user.id === userId) - (a.user.id === userId) || a.allViewed - b.allViewed || b.latest - a.latest);
+}
+setInterval(() => q('DELETE FROM stories WHERE expires_at < ?').run(Date.now() - 3600e3), 30 * 60 * 1000);
+
 function uploadShape(u) {
   return { id: u.id, name: u.name, mime: u.mime, size: u.size, w: u.w || 0, h: u.h || 0, url: `/files/${u.id}/${encodeURIComponent(u.name)}` };
 }
@@ -307,6 +380,64 @@ const server = http.createServer(async (req, res) => {
     // ---- uploads (attachments, pasted screenshots, profile pictures)
     if (p === '/api/upload' && req.method === 'POST') return handleUpload(req, res, me);
 
+    // ---- notifications
+    if (p === '/api/notifications' && req.method === 'GET') {
+      const items = q('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT 100').all(me.id).map(notifShape);
+      const unread = q('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(me.id).n;
+      return send(res, 200, { items, unread });
+    }
+    if (p === '/api/notifications/read' && req.method === 'POST') {
+      const b = await readJson(req);
+      if (Array.isArray(b.ids) && b.ids.length) {
+        const ids = b.ids.slice(0, 200).map(Number);
+        q(`UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL AND id IN (${ids.map(() => '?').join(',')})`).run(now(), me.id, ...ids);
+      } else q('UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL').run(now(), me.id);
+      return send(res, 200, { unread: q('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').get(me.id).n });
+    }
+
+    // ---- stories (24 h status)
+    if (p === '/api/stories' && req.method === 'GET') return send(res, 200, { feed: storyFeed(me.id) });
+    if (p === '/api/stories' && req.method === 'POST') {
+      const b = await readJson(req);
+      const kind = ['image', 'video', 'text'].includes(b.kind) ? b.kind : null;
+      if (!kind) return send(res, 400, { error: 'Pick a photo, video or text.' });
+      const text = String(b.text || '').slice(0, 300);
+      let uploadId = null;
+      if (kind !== 'text') {
+        const up = q('SELECT * FROM uploads WHERE id = ? AND user_id = ?').get(String(b.uploadId || ''), me.id);
+        if (!up || !new RegExp(`^${kind}/`).test(up.mime)) return send(res, 400, { error: 'Upload the photo or video first.' });
+        uploadId = up.id;
+      } else if (!text.trim()) return send(res, 400, { error: 'Write something.' });
+      const live = q('SELECT COUNT(*) AS n FROM stories WHERE user_id = ? AND expires_at > ?').get(me.id, now()).n;
+      if (live >= 30) return send(res, 429, { error: 'That’s a lot of status. Let some expire first.' });
+      const id = crypto.randomBytes(12).toString('hex');
+      q('INSERT INTO stories (id, user_id, kind, upload_id, text, bg, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(id, me.id, kind, uploadId, text, STORY_BGS.includes(b.bg) ? b.bg : 'ink', now(), now() + 24 * 3600e3);
+      broadcastToUserTeams(me.id, { t: 'story', userId: me.id });
+      return send(res, 200, { story: storyShape(q('SELECT * FROM stories WHERE id = ?').get(id), me.id) });
+    }
+    let sm;
+    if ((sm = p.match(/^\/api\/stories\/([a-f0-9]{24})(\/view|\/viewers)?$/))) {
+      const st = q('SELECT * FROM stories WHERE id = ? AND expires_at > ?').get(sm[1], now());
+      if (!st || (st.user_id !== me.id && !sharesTeam(me.id, st.user_id))) return send(res, 404, { error: 'That status has expired.' });
+      if (sm[2] === '/view' && req.method === 'POST') {
+        if (st.user_id !== me.id) q('INSERT OR IGNORE INTO story_views (story_id, viewer_id, at) VALUES (?, ?, ?)').run(st.id, me.id, now());
+        return send(res, 200, { ok: true });
+      }
+      if (sm[2] === '/viewers' && req.method === 'GET') {
+        if (st.user_id !== me.id) return send(res, 403, { error: 'Only you can see who viewed your status.' });
+        const viewers = q(`SELECT u.id, u.handle, u.name, u.color, u.status, u.avatar_url, u.github, v.at FROM story_views v JOIN users u ON u.id = v.viewer_id
+          WHERE v.story_id = ? ORDER BY v.at DESC`).all(st.id).map((u) => ({ user: publicUser(u), at: u.at }));
+        return send(res, 200, { viewers });
+      }
+      if (!sm[2] && req.method === 'DELETE') {
+        if (st.user_id !== me.id) return send(res, 403, { error: 'Not yours.' });
+        q('DELETE FROM stories WHERE id = ?').run(st.id);
+        broadcastToUserTeams(me.id, { t: 'story', userId: me.id });
+        return send(res, 200, { ok: true });
+      }
+    }
+
     // ---- direct messages
     if (p === '/api/dms' && req.method === 'GET') {
       const ids = q(`SELECT d.channel_id AS id, (SELECT MAX(id) FROM messages WHERE channel_id = d.channel_id) AS lastId, c.created_at
@@ -450,6 +581,7 @@ const onlineUsers = new Map();
 /** channelId -> Map(cid -> { userId, muted, sharing }) */
 const callRooms = new Map();
 let cidSeq = 0;
+const pingTimes = new Map();
 
 const github = require('./github')({ now });
 const music = require('./music')({ db, dataDir: DATA_DIR, now, q, teamsFor, channelTeam, conns, emit, broadcastTeam, channelAccess, broadcastChannel });
@@ -541,6 +673,7 @@ function handle(cid, m) {
       const msg = shapeMessage(q('SELECT * FROM messages WHERE id = ?').get(Number(r.lastInsertRowid)));
       if (a.dm) q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
       broadcastChannel(a.channelId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId, dm: a.dm });
+      notifyMentions(q('SELECT * FROM messages WHERE id = ?').get(msg.id), me);
       return;
     }
     case 'typing': {
@@ -556,8 +689,24 @@ function handle(cid, m) {
       if (!emoji) return;
       const has = q('SELECT 1 FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').get(msg.id, me.id, emoji);
       if (has) q('DELETE FROM reactions WHERE message_id = ? AND user_id = ? AND emoji = ?').run(msg.id, me.id, emoji);
-      else q('INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(msg.id, me.id, emoji);
+      else {
+        q('INSERT INTO reactions (message_id, user_id, emoji) VALUES (?, ?, ?)').run(msg.id, me.id, emoji);
+        const full = q('SELECT user_id, body FROM messages WHERE id = ?').get(msg.id);
+        const dupe = q(`SELECT 1 FROM notifications WHERE user_id = ? AND kind = 'reaction' AND actor_id = ? AND message_id = ? AND body LIKE ?`).get(full.user_id, me.id, msg.id, emoji + '%');
+        if (full.user_id !== me.id && !dupe) notifyUser(full.user_id, 'reaction', { actorId: me.id, channelId: msg.channel_id, messageId: msg.id, body: `${emoji} ${String(full.body || '📎 Attachment').slice(0, 120)}` });
+      }
       broadcastChannel(a.channelId, { t: 'react', messageId: msg.id, channelId: msg.channel_id, reactions: reactionsFor([msg.id])[msg.id] || {} });
+      return;
+    }
+
+    case 'ping': {
+      const target = Number(m.userId);
+      if (!target || target === me.id || !sharesTeam(me.id, target)) return;
+      const key = `${me.id}:${target}`, last = pingTimes.get(key) || 0;
+      if (now() - last < 15000) { emit(conn.ws, { t: 'toast', text: 'Easy, you just pinged them 😄' }); return; }
+      pingTimes.set(key, now());
+      notifyUser(target, 'ping', { actorId: me.id, channelId: Number(m.channelId) && channelAccess(target, Number(m.channelId)) ? Number(m.channelId) : null, body: String(m.note || '').slice(0, 140) });
+      emit(conn.ws, { t: 'toast', text: 'Pinged 👋' });
       return;
     }
 

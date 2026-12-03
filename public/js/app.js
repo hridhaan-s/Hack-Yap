@@ -55,6 +55,10 @@ const ICONS = {
   github: '<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
   pip: '<rect x="2" y="4" width="20" height="16" rx="2"/><rect x="12" y="12" width="8" height="6" rx="1" fill="currentColor"/>',
+  trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/>',
+  wave: '<path d="M7 11.5V5.5a1.5 1.5 0 0 1 3 0V11M10 10V4a1.5 1.5 0 0 1 3 0v6M13 10V5.5a1.5 1.5 0 0 1 3 0V12M16 8.5a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-1a7 7 0 0 1-5.7-3L3 14.5a1.5 1.5 0 0 1 2.4-1.8L7 14.5"/>',
   clip: '<path d="m21 11-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l8-8"/>',
   file: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
   download: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>',
@@ -184,6 +188,8 @@ function onEvent(m) {
     case 'call.signal': Call.onSignal(m.from, m.data); break;
     case 'call.left': Call.drop(m.cid); break;
     case 'toast': toast(m.text); break;
+    case 'notif': Social.onNotif(m.n); break;
+    case 'story': Social.loadStories(); break;
   }
 }
 
@@ -194,8 +200,10 @@ function renderShell() {
     <nav class="rail" id="rail"></nav>
     <aside class="sidebar">
       <div class="team-head"><h2 id="teamName"></h2>
+        <button class="icon-btn bell" id="bellBtn" title="Activity">${icon('bell')}<span class="bell-dot" id="bellDot"></span></button>
         <button class="icon-btn" id="teamMenu" title="Team">${icon('chevron')}</button></div>
       <button class="search-btn" id="searchBtn">${icon('search', 15)} <span>Jump to…</span> <span class="kbd">Ctrl K</span></button>
+      <div class="stories" id="stories"></div>
       <div class="side-scroll">
         <div id="fmNavSlot"></div>
         <div class="side-sec">Channels <button class="icon-btn" id="newChannel" title="New channel">${icon('plus', 14)}</button></div>
@@ -238,6 +246,7 @@ function renderShell() {
     <div class="fm-bar" id="fmBar"></div>`;
 
   $('#searchBtn').onclick = openPalette;
+  $('#bellBtn').onclick = () => Social.openActivity();
   $('#newChannel').onclick = sheetNewChannel;
   $('#newDM').onclick = sheetNewDM;
   $('#teamMenu').onclick = (e) => teamMenu(e.currentTarget);
@@ -293,11 +302,12 @@ function personMenu(anchor, uid) {
   const m = popMenu(anchor, `<div class="who">${avatar(u)}<div><b>${esc(u.name)}</b><small>@${esc(u.handle)}${u.status ? ' · ' + esc(u.status) : ''}</small></div></div><hr>
     ${uid !== S.me.id ? `<div class="mi" data-a="dm">${icon('chat', 16)} Message</div>` : ''}
     <div class="mi" data-a="profile">${icon('user', 16)} View profile</div>
-    ${uid !== S.me.id ? `<div class="mi" data-a="mention">${icon('at', 16)} Mention</div>` : ''}`);
+    ${uid !== S.me.id ? `<div class="mi" data-a="ping">${icon('wave', 16)} Ping 👋</div><div class="mi" data-a="mention">${icon('at', 16)} Mention</div>` : ''}`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     m.remove();
     if (a === 'dm') openDM(uid);
+    if (a === 'ping') Social.ping(uid);
     if (a === 'profile') window.open(`/${u.handle}`, '_blank');
     if (a === 'mention') { const i = $('#input'); i.value += `@${u.handle} `; i.focus(); }
   };
@@ -369,11 +379,13 @@ function renderHeader() {
     <div class="topic">${esc(c.topic || '')}</div>
     <div class="tools">
       ${mine ? `<div class="seg view-seg"><button class="${S.view === 'chat' ? 'on' : ''}" data-view="chat">${icon('chat', 14)}<span>Chat</span></button><button class="${S.view === 'call' ? 'on' : ''}" data-view="call">${icon('video', 14)}<span>Call</span></button></div>` : ''}
+      ${c.dm && o.length === 1 ? `<button class="icon-btn" id="pingBtn" title="Ping ${esc(o[0].name.split(' ')[0])}">${icon('wave')}</button>` : ''}
       <button class="btn btn-secondary join-call ${inCall && !mine ? 'live' : ''} ${mine ? 'leave' : ''}" id="callBtn">
         ${icon(mine ? 'hangup' : 'phone', 15)}<span>${mine ? 'Leave' : inCall ? `Join · ${inCall}` : 'Call'}</span></button>
       <button class="icon-btn ${S.inspector ? 'on' : ''}" id="inspBtn" title="Details">${icon('sidebar')}</button>
     </div>`;
   $('#callBtn').onclick = () => (mine ? Call.leave() : Call.join(c.id));
+  $('#pingBtn') && ($('#pingBtn').onclick = () => Social.ping(o[0].id));
   $('#inspBtn').onclick = () => setInspector(!S.inspector);
   $('#navToggle').onclick = () => $('#app').classList.toggle('nav-open');
   $$('[data-view]', el).forEach((b) => b.onclick = () => { S.view = b.dataset.view; renderHeader(); renderCallView(); });
@@ -404,6 +416,7 @@ function updateTitle() {
   let n = 0; for (const v of S.unread.values()) n += v;
   for (const v of S.teamUnread.values()) n += v;
   for (const d of S.dms) n += d.unread || 0;
+  n += (typeof Social !== 'undefined' && Social.unread) || 0;
   document.title = n ? `(${n}) Hack Yap` : 'Hack Yap';
 }
 
@@ -482,15 +495,15 @@ function inline(text, mentionsMe) {
     .replace(/~~([^~\n]+)~~/g, '<s>$1</s>')
     .replace(/\bhttps?:\/\/[^\s<]+[^\s<.,:;"')\]!?]/g, (u) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${u}</a>`)
     .replace(/(^|[^\w/])@([a-z0-9_]{2,20})\b/g, (_, p, h) => {
-      const known = [...S.members.values()].some((u) => u.handle === h) || h === 'here';
+      const known = [...S.members.values()].some((u) => u.handle === h) || ['here', 'channel', 'everyone'].includes(h);
       if (!known) return `${p}@${h}`;
-      return `${p}<span class="mention ${h === S.me.handle || h === 'here' ? 'me' : ''}">@${h}</span>`;
+      return `${p}<span class="mention ${h === S.me.handle || ['here', 'channel', 'everyone'].includes(h) ? 'me' : ''}">@${h}</span>`;
     })
     .replace(/\n/g, '<br>')
     .replace(/\u0000(\d+)\u0000/g, (_, n) => `<code class="inline">${codes[n]}</code>`);
   return `<p>${s}</p>`;
 }
-const mentionsMe = (body) => new RegExp(`(^|[^\\w/])@(${S.me.handle}|here)\\b`).test(body);
+const mentionsMe = (body) => new RegExp(`(^|[^\\w/])@(${S.me.handle}|here|channel|everyone)\\b`).test(body);
 const ytIds = (body) => [...new Set([...String(body).matchAll(/(?:youtu\.be\/|[?&]v=|\/shorts\/)([A-Za-z0-9_-]{11})/g)].map((m) => m[1]))].slice(0, 2);
 
 // ====================================================================== feed
@@ -712,9 +725,10 @@ function renderTyping() {
 const COMMANDS = [
   { cmd: '/music', arg: '<song or link>', desc: 'Play it on your frequency' },
   { cmd: '/call', arg: '', desc: 'Join this channel’s call' },
-  { cmd: '/status', arg: '<text>', desc: 'Set your status' },
+  { cmd: '/status', arg: '[text]', desc: 'Post a 24 h status (or set a text status)' },
   { cmd: '/shrug', arg: '[text]', desc: '¯\\_(ツ)_/¯' },
   { cmd: '/dm', arg: '@handle', desc: 'Message someone directly' },
+  { cmd: '/ping', arg: '@handle [note]', desc: 'Ping someone 👋' },
 ];
 let slashIdx = 0;
 function bindComposer() {
@@ -856,7 +870,13 @@ function runCommand(text) {
   switch (cmd.toLowerCase()) {
     case '/music': if (!arg) { FM.show('search'); return true; } FM.playQuery(arg); return true;
     case '/call': Call.join(S.channel); return true;
-    case '/status': setStatus(arg); return true;
+    case '/status': if (arg) setStatus(arg); else Social.compose(); return true;
+    case '/ping': {
+      const [h, ...note] = arg.split(' ');
+      const u = [...S.members.values()].find((x) => x.handle === (h || '').replace(/^@/, '').toLowerCase());
+      if (!u) toast('Who? Try /ping @handle'); else Social.ping(u.id, note.join(' '));
+      return true;
+    }
     case '/dm': {
       const h = arg.replace(/^@/, '').toLowerCase();
       const u = [...S.members.values()].find((x) => x.handle === h);
@@ -1558,6 +1578,7 @@ async function signOut() {
   FM.init();
   connect();
   loadDMs();
+  Social.init();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);

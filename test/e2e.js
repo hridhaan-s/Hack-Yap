@@ -155,6 +155,50 @@ const find = (ws, t, f = () => true) => ws.inbox.find((m) => m.t === t && f(m));
   const keep = await call('/api/me', { bio: 'hi', github: '', useGithubAvatar: false }, a.cookie, 'PATCH');
   ok(keep.json.user.avatar === upj.url, 'saving profile keeps custom picture');
 
+  // ---- notifications: mentions, reactions, pings
+  const bHandle = (await call('/api/me', null, b.cookie)).json.user.handle;
+  wa.send(JSON.stringify({ t: 'msg', channelId: general, body: `hey @${bHandle} check this`, nonce: 'n-m' }));
+  await wait(250);
+  ok(wb.inbox.some((x) => x.t === 'notif' && x.n.kind === 'mention' && x.n.body.includes('check this')), 'mention → live notification');
+  ok(!wc.inbox.some((x) => x.t === 'notif' && x.n.kind === 'mention'), 'outsider gets no mention');
+  wa.send(JSON.stringify({ t: 'msg', channelId: general, body: 'standup in 5 @channel', nonce: 'n-c' }));
+  await wait(250);
+  ok(wb.inbox.filter((x) => x.t === 'notif' && x.n.kind === 'mention').length === 2, '@channel notifies the team');
+  const mine = wa.inbox.filter((x) => x.t === 'msg' && x.message.userId === meA.json.user.id).pop();
+  wb.send(JSON.stringify({ t: 'react', messageId: mine.message.id, emoji: '🔥' }));
+  await wait(250);
+  ok(wa.inbox.some((x) => x.t === 'notif' && x.n.kind === 'reaction' && x.n.body.startsWith('🔥')), 'reaction → notification for the author');
+  wb.send(JSON.stringify({ t: 'ping', userId: meA.json.user.id, note: 'you up?' }));
+  await wait(200);
+  ok(wa.inbox.some((x) => x.t === 'notif' && x.n.kind === 'ping' && x.n.body === 'you up?'), 'ping arrives');
+  wb.send(JSON.stringify({ t: 'ping', userId: meA.json.user.id }));
+  await wait(200);
+  ok(wa.inbox.filter((x) => x.t === 'notif' && x.n.kind === 'ping').length === 1, 'ping spam is rate-limited');
+  const cId = (await call('/api/me', null, c.cookie)).json.user.id;
+  wb.send(JSON.stringify({ t: 'ping', userId: cId }));
+  await wait(150);
+  ok(!wc.inbox.some((x) => x.t === 'notif' && x.n.kind === 'ping'), 'cannot ping someone outside your teams');
+  const nl = await call('/api/notifications', null, a.cookie);
+  ok(nl.json.unread >= 2 && nl.json.items[0].actor.handle === bHandle, 'notification list + unread count');
+  ok((await call('/api/notifications/read', {}, a.cookie)).json.unread === 0, 'mark all read');
+
+  // ---- stories (24 h status)
+  const st1 = await call('/api/stories', { kind: 'text', text: 'shipping at 3am', bg: 'grape' }, a.cookie);
+  ok(st1.status === 200 && st1.json.story.kind === 'text', 'post a text status');
+  ok((await call('/api/stories', { kind: 'image', uploadId: evil.id }, a.cookie)).status === 400, 'non-image upload rejected as photo status');
+  ok((await call('/api/stories', { kind: 'image', uploadId: upj.id }, a.cookie)).status === 200, 'post a photo status');
+  const fb = await call('/api/stories', null, b.cookie);
+  const aFeed = fb.json.feed.find((f) => f.user.id === meA.json.user.id);
+  ok(aFeed && aFeed.stories.length === 2 && !aFeed.allViewed, 'teammate sees unviewed status');
+  ok(!(await call('/api/stories', null, c.cookie)).json.feed.some((f) => f.user.id === meA.json.user.id), 'outsider cannot see status');
+  ok((await call(`/api/stories/${st1.json.story.id}/view`, {}, c.cookie)).status === 404, 'outsider cannot view by id');
+  await call(`/api/stories/${st1.json.story.id}/view`, {}, b.cookie);
+  const views = await call(`/api/stories/${st1.json.story.id}/viewers`, null, a.cookie);
+  ok(views.json.viewers.length === 1 && views.json.viewers[0].user.handle === bHandle, 'poster sees who viewed');
+  ok((await call(`/api/stories/${st1.json.story.id}/viewers`, null, b.cookie)).status === 403, 'viewers list is private');
+  ok((await call(`/api/stories/${st1.json.story.id}`, null, b.cookie, 'DELETE')).status === 403, 'cannot delete someone else’s status');
+  ok((await call(`/api/stories/${st1.json.story.id}`, null, a.cookie, 'DELETE')).status === 200, 'delete own status');
+
   [wa, wb, wc].forEach((w) => w.close());
   console.log('done');
 })().catch((e) => { console.error(e); process.exit(1); });
