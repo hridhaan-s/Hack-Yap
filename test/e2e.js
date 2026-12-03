@@ -364,7 +364,8 @@ const find = (ws, t, f = () => true) => ws.inbox.find((m) => m.t === t && f(m));
   ok((await call('/api/me', { password: 'hunter2hunter2' }, a.cookie, 'DELETE')).status === 400, 'sole owner with members cannot delete account');
   const z = await call('/api/signup', { email: `z${rnd}@x.io`, password: 'hunter2hunter2', name: 'Zed', handle: `zed${rnd}`, avatarPreset: 'cap' });
   ok((await call('/api/me', null, z.cookie)).json.user.avatar === '/avatars/cap.svg', 'signup with a chosen character');
-  ok((await call('/api/me', { password: 'wrongwrong' }, z.cookie, 'DELETE')).status === 401, 'account delete needs the password');
+  // 400, not 401: the app treats any 401 as "signed out" and would jump to /login instead of showing the error
+  ok((await call('/api/me', { password: 'wrongwrong' }, z.cookie, 'DELETE')).status === 400, 'account delete needs the password');
   ok((await call('/api/me', { password: 'hunter2hunter2' }, z.cookie, 'DELETE')).status === 200, 'delete account');
   ok((await call('/api/me', null, z.cookie)).status === 401, 'session is gone after deleting');
 

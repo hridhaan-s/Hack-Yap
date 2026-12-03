@@ -63,7 +63,7 @@ global.fetch = async function (url) {
 };
 const github = require('../github')({ now });
 const auth = require('../auth')({ db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq,
-  originOf: () => 'https://hackyap.test', RESERVED: new Set(['admin', 'app']), COLORS: ['#0A84FF'], teamsFor: () => [], github, send, readJson,
+  originOf: () => 'https://hackyap.test', RESERVED: new Set(['admin', 'app']), COLORS: ['#0A84FF'], AVATARS: ['wizard', 'crown'], teamsFor: () => [], github, send, readJson,
   isOnline: (id) => online.has(id) });
 
 // ---- request helper
@@ -221,6 +221,24 @@ const user = (where, v) => q(`SELECT * FROM users WHERE ${where} = ?`).get(v);
   ok((await call('GET', unsub.replace(/u=\d+/, `u=${adaU.id}`))).status === 400, 'unsubscribe key only works for its own user');
   ok((await call('POST', unsub)).status === 200 && user('id', sqU.id).email_pings === 0, 'one-click unsubscribe turns ping emails off');
   ok(!(await notif(sqU.id, 'ping', graceU)), '…and then no ping emails');
+
+  // ---- avatars (upstream's character presets)
+  const sa = await call('POST', '/api/signup', { body: { email: 'pic@x.io', password: 'picpicpic1', name: 'Pic', handle: 'pic', avatarPreset: 'wizard' } });
+  ok(sa.status === 200 && user('handle', 'pic').avatar_url === '/avatars/wizard.svg', 'signup keeps the chosen character avatar');
+  googleUser = { sub: 'g-pic', email: 'photo@gmail.com', email_verified: true, name: 'Photo', picture: 'https://lh3/photo' };
+  g = await oauth('google');
+  ok(user('google_id', 'g-pic').avatar_url === 'https://lh3/photo', 'Google photo becomes the starting avatar');
+  await call('POST', '/api/auth/onboard', { cookie: g.cookie, body: { name: 'Photo', handle: 'photo', avatarPreset: 'crown' } });
+  ok(user('google_id', 'g-pic').avatar_url === '/avatars/crown.svg', 'onboarding can switch to a character');
+
+  // ---- account deletion severs Google/GitHub
+  const delId = user('google_id', 'g-pic').id;
+  q(`UPDATE users SET email = ?, handle = ? WHERE id = ?`).run(`deleted-${delId}@deleted.invalid`, `deleted-${delId}`, delId); // what server.js does
+  auth.forget(delId);
+  const gone = user('id', delId);
+  ok(!gone.google_id && !gone.github_id && !gone.email_verified && !gone.has_password && !gone.email_pings, 'forget() unlinks providers and stops email');
+  g = await oauth('google');
+  ok(user('google_id', 'g-pic').id !== delId, 'Google sign-in after deletion makes a fresh account, not the deleted one');
 
   realLog(failed ? `\n${failed} FAILED` : '\nall auth tests passed');
   process.exitCode = failed ? 1 : 0;

@@ -395,9 +395,14 @@ function viewReset(token) {
   };
 }
 
-/** First visit after "Continue with Google/GitHub": confirm name + pick a handle. */
+/** First visit after "Continue with Google/GitHub": confirm name, pick a handle and a picture. */
 function viewOnboard(acct) {
-  state.name = acct.name; state.handle = acct.handle; state.color = acct.color || COLORS[0];
+  state.name = acct.name; state.handle = acct.handle;
+  // Their Google/GitHub photo comes first (if they have one), then the built-in characters.
+  const photo = acct.avatar && !acct.avatar.startsWith('/avatars/') ? acct.avatar : '';
+  const opts = [...(photo ? ['photo'] : []), ...CHARS];
+  let pick = photo ? 'photo' : state.avatar;
+  const src = (k) => (k === 'photo' ? photo : `/avatars/${k}.svg`);
   card.innerHTML = `
     <div class="step">
       ${progress(1, 2)}
@@ -405,8 +410,8 @@ function viewOnboard(acct) {
       <p class="lead">Signed in as ${esc(acct.email)}. Pick how your team sees you.</p>
       <form id="f">
         <div class="avatar-pick">
-          <div class="avatar" id="av" style="--c:${state.color}">${esc(initial(state.name || 'R'))}</div>
-          <div class="swatches" id="sw">${COLORS.map((c) => `<button type="button" aria-label="Colour" data-c="${c}" style="background:${c}" class="${c === state.color ? 'on' : ''}"></button>`).join('')}</div>
+          <img class="avatar" id="av" src="${esc(src(pick))}" alt="" referrerpolicy="no-referrer">
+          <div class="chars" id="sw">${opts.map((c) => `<button type="button" aria-label="${c === 'photo' ? 'Your photo' : c}" data-c="${c}" class="${c === pick ? 'on' : ''}"><img src="${esc(src(c))}" alt="" referrerpolicy="no-referrer"></button>`).join('')}</div>
         </div>
         <div class="field"><label for="name">Name</label><input class="input" id="name" autocomplete="name" value="${esc(state.name)}" required autofocus></div>
         <div class="field"><label for="handle">Handle</label>
@@ -418,7 +423,6 @@ function viewOnboard(acct) {
     </div>`;
   const f = document.getElementById('f'), av = document.getElementById('av');
   let checkT;
-  f.name.oninput = () => { av.textContent = initial(f.name.value || 'R'); };
   f.handle.oninput = () => {
     f.handle.value = f.handle.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
     clearTimeout(checkT);
@@ -432,15 +436,15 @@ function viewOnboard(acct) {
     }, 250);
   };
   document.getElementById('sw').onclick = (e) => {
-    const c = e.target.dataset.c; if (!c) return;
-    state.color = c; av.style.setProperty('--c', c);
+    const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+    pick = c; av.src = src(c);
     document.querySelectorAll('#sw button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
   };
   f.onsubmit = async (e) => {
     e.preventDefault();
     const btn = document.getElementById('go'); btn.disabled = true;
     try {
-      await api('/api/auth/onboard', { method: 'POST', body: { name: f.name.value.trim(), handle: f.handle.value.trim(), color: state.color } });
+      await api('/api/auth/onboard', { method: 'POST', body: { name: f.name.value.trim(), handle: f.handle.value.trim(), ...(pick === 'photo' ? {} : { avatarPreset: pick }) } });
       await afterAuth();
     } catch (x) { document.getElementById('err').textContent = x.message; btn.disabled = false; }
   };
