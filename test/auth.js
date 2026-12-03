@@ -2,7 +2,9 @@
 // responses faked, and captures the emails it would send.   node test/auth.js
 process.env.GOOGLE_CLIENT_ID = 'gid'; process.env.GOOGLE_CLIENT_SECRET = 'gsecret';
 process.env.GITHUB_CLIENT_ID = 'hid'; process.env.GITHUB_CLIENT_SECRET = 'hsecret';
-process.env.RESEND_API_KEY = ''; // mailer prints instead of sending; we capture that below
+process.env.RESEND_API_KEY = 'test-key'; // "sent" through the faked Resend API below
+process.env.PUBLIC_URL = 'https://hackyap.test';
+process.env.NOTIFY_EMAIL_DELAY_MS = '0';
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { Readable } = require('node:stream');
@@ -11,9 +13,8 @@ let failed = 0;
 const ok = (c, m) => { console.log((c ? 'PASS ' : 'FAIL ') + m); if (!c) failed++; };
 
 // ---- capture "sent" emails
-const mails = [];
+const mails = [], mailJson = [];
 const realLog = console.log;
-console.log = (...a) => { const s = a.join(' '); if (s.startsWith('[mail disabled]')) mails.push(s); else realLog(...a); };
 console.error = () => {};
 const lastLink = (kind) => { const m = [...mails].reverse().find((x) => x.includes(`/${kind}?token=`)); return m && m.match(new RegExp(`/${kind}\\?token=([\\w-]+)`))[1]; };
 
@@ -22,7 +23,10 @@ const db = new DatabaseSync(':memory:');
 db.exec(`PRAGMA foreign_keys = ON;
 CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT UNIQUE NOT NULL, handle TEXT UNIQUE NOT NULL, name TEXT NOT NULL, pass_hash TEXT NOT NULL, salt TEXT NOT NULL,
   color TEXT NOT NULL, status TEXT DEFAULT '', created_at INTEGER NOT NULL, github TEXT DEFAULT '', github_id INTEGER, github_email TEXT DEFAULT '', avatar_url TEXT DEFAULT '');
-CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);`);
+CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, created_at INTEGER NOT NULL);
+CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL, kind TEXT NOT NULL, actor_id INTEGER, channel_id INTEGER, message_id INTEGER,
+  body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, read_at INTEGER);`);
+const online = new Set();
 const q = (sql) => db.prepare(sql);
 const now = () => Date.now();
 const hashPassword = (pw, salt = crypto.randomBytes(16).toString('hex')) => ({ salt, hash: crypto.scryptSync(pw, salt, 64).toString('hex') });
@@ -42,9 +46,14 @@ q(`INSERT INTO users (email, handle, name, pass_hash, salt, color, created_at, g
 
 // ---- fake Google + GitHub
 let googleUser = null, githubUser = null;
-global.fetch = async (url) => {
+global.fetch = async function (url) {
   const u = String(url);
   const j = (o) => ({ ok: true, status: 200, json: async () => o, text: async () => JSON.stringify(o) });
+  if (u.startsWith('https://api.resend.com/emails')) {
+    const b = JSON.parse(arguments[1].body); mailJson.push(b);
+    mails.push(`[mail] to=${b.to[0]} subject="${b.subject}"\n${b.text}`);
+    return j({ id: 'm' + mails.length });
+  }
   if (u.startsWith('https://oauth2.googleapis.com/token')) return j({ access_token: 'g-at' });
   if (u.startsWith('https://openidconnect.googleapis.com/v1/userinfo')) return j(googleUser);
   if (u.startsWith('https://github.com/login/oauth/access_token')) return j({ access_token: 'h-at' });
@@ -54,7 +63,8 @@ global.fetch = async (url) => {
 };
 const github = require('../github')({ now });
 const auth = require('../auth')({ db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq,
-  originOf: () => 'https://hackyap.test', RESERVED: new Set(['admin', 'app']), COLORS: ['#0A84FF'], teamsFor: () => [], github, send, readJson });
+  originOf: () => 'https://hackyap.test', RESERVED: new Set(['admin', 'app']), COLORS: ['#0A84FF'], teamsFor: () => [], github, send, readJson,
+  isOnline: (id) => online.has(id) });
 
 // ---- request helper
 async function call(method, path, { body, cookie = '', ip = '1.1.1.1' } = {}) {
@@ -175,6 +185,42 @@ const user = (where, v) => q(`SELECT * FROM users WHERE ${where} = ?`).get(v);
   ok((await call('POST', '/api/auth/password', { cookie: a1.cookie, body: { current: 'wrong', password: 'newpass12345' } })).status === 400, 'password change needs the current password');
   ok((await call('POST', '/api/auth/password', { cookie: a1.cookie, body: { current: 'hunter2hunter2', password: 'newpass12345' } })).status === 200, 'password changed');
   ok(userFromReq({ headers: { cookie: a1.cookie } }) && !userFromReq({ headers: { cookie: a2.cookie } }), 'change keeps this device, signs out the others');
+
+  // ---- email for pings / @mentions
+  const adaU = user('handle', 'ada'), graceU = user('handle', 'grace'), sqU = user('email', 'squat@x.io'), mal = user('handle', 'mallory');
+  const tick = () => new Promise((r) => setTimeout(r, 20));
+  let nid = 0;
+  /** Fake a notification like server.js notifyUser() and let the (0 ms) email timer run. */
+  async function notif(to, kind, from, body = '', { read = false } = {}) {
+    const id = Number(q('INSERT INTO notifications (user_id, kind, actor_id, body, created_at) VALUES (?, ?, ?, ?, ?)').run(to, kind, from.id, body, now()).lastInsertRowid);
+    if (read) q('UPDATE notifications SET read_at = 1 WHERE id = ?').run(id);
+    const before = mailJson.length;
+    auth.onNotify(to, kind, { id, kind, actor: { id: from.id, name: from.name }, channelName: 'general', body }, { link: `/app?dm=${from.id}` });
+    await tick();
+    return mailJson.length > before ? mailJson.at(-1) : null;
+  }
+  let e = await notif(adaU.id, 'ping', graceU, 'standup?');
+  ok(e && e.to[0] === 'ada@x.io' && e.subject === 'Grace pinged you on Hack Yap' && e.text.includes('standup?'), 'ping while away → email');
+  ok(e && e.text.includes('https://hackyap.test/app?dm=') && /^<https:\/\/hackyap\.test\/email\/unsubscribe\?u=\d+&k=[\w-]{32}&t=ping>$/.test(e.headers['List-Unsubscribe']), 'email links to the app + has one-click unsubscribe');
+  ok(!(await notif(adaU.id, 'ping', graceU, 'again')), 'second ping from the same person within 10 min → no email');
+  ok(!!(await notif(adaU.id, 'ping', sqU)), 'ping from someone else → email');
+  online.add(adaU.id);
+  ok(!(await notif(adaU.id, 'ping', mal)), 'online (tab open) → no email');
+  online.delete(adaU.id);
+  ok(!(await notif(adaU.id, 'ping', mal, '', { read: true })), 'already read in the app → no email');
+  ok(!(await notif(mal.id, 'ping', adaU)), 'unconfirmed email → no email');
+  ok(!(await notif(sqU.id, 'mention', adaU, 'hey @squatter')), '@mention emails are off by default');
+  const sqLogin = await call('POST', '/api/login', { body: { email: 'squat@x.io', password: 'brandnewpass1' } });
+  const pr = await call('POST', '/api/auth/prefs', { cookie: sqLogin.cookie, body: { emailMentions: true } });
+  ok(pr.body.account.notify.mentions === true, 'prefs: turn on @mention emails');
+  e = await notif(sqU.id, 'mention', adaU, 'hey @squatter look');
+  ok(e && e.subject === 'Ada mentioned you in #general', '@mention email once enabled');
+  ok(!(await notif(sqU.id, 'reaction', adaU, '🔥 nice')), 'reactions never email');
+  const unsub = e.headers['List-Unsubscribe'].slice(1, -1).replace('https://hackyap.test', '').replace('t=mention', 't=ping');
+  ok((await call('GET', unsub.replace(/k=[\w-]+/, 'k=forged'))).status === 400 && user('id', sqU.id).email_pings === 1, 'forged unsubscribe link rejected');
+  ok((await call('GET', unsub.replace(/u=\d+/, `u=${adaU.id}`))).status === 400, 'unsubscribe key only works for its own user');
+  ok((await call('POST', unsub)).status === 200 && user('id', sqU.id).email_pings === 0, 'one-click unsubscribe turns ping emails off');
+  ok(!(await notif(sqU.id, 'ping', graceU)), '…and then no ping emails');
 
   realLog(failed ? `\n${failed} FAILED` : '\nall auth tests passed');
   process.exitCode = failed ? 1 : 0;

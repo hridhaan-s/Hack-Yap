@@ -28,6 +28,10 @@ const Account = (() => {
         ${prov('google', 'Google', GOOGLE, a.google, a.google.email)}
         ${prov('github', 'GitHub', icon('github', 18), a.github, a.github.login && '@' + a.github.login)}
       </div>
+      ${a.mail ? `<div class="acct-notify"><b>Email me when I’m away and someone…</b>
+        <label class="pf-check"><input type="checkbox" id="nPing" ${a.notify.pings ? 'checked' : ''}> pings me</label>
+        <label class="pf-check"><input type="checkbox" id="nMention" ${a.notify.mentions ? 'checked' : ''}> @mentions me</label>
+        ${a.emailVerified ? '' : '<small>Confirm your email first. We only send these to confirmed addresses.</small>'}</div>` : ''}
       <div id="pwBox"></div>
       <div class="err" id="err"></div>
       <div class="row"><button type="button" class="btn btn-secondary" id="others">Sign out other devices</button><button type="button" class="btn btn-primary" data-close>Done</button></div>`, (el) => {
@@ -40,6 +44,12 @@ const Account = (() => {
         const which = b.dataset.unlink;
         if (!confirm(`Unlink ${which === 'google' ? 'Google' : 'GitHub'}? You won’t be able to sign in with it any more.`)) return;
         try { await api('/api/auth/unlink', { method: 'POST', body: { provider: which } }); toast('Unlinked'); closeScrim(); open(); } catch (x) { err.textContent = x.message; }
+      });
+      $$('#nPing, #nMention', el).forEach((cb) => cb.onchange = async () => {
+        try {
+          await api('/api/auth/prefs', { method: 'POST', body: { emailPings: $('#nPing', el).checked, emailMentions: $('#nMention', el).checked } });
+          toast('Saved');
+        } catch (x) { err.textContent = x.message; }
       });
       $('#others', el).onclick = async () => {
         try { await api('/api/auth/signout-others', { method: 'POST' }); toast('Signed out everywhere else'); } catch (x) { err.textContent = x.message; }

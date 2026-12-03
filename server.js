@@ -292,8 +292,9 @@ function notifyUser(userId, kind, { actorId = null, channelId = null, messageId 
   const title = kind === 'ping' ? `${who} pinged you` : kind === 'mention' ? `${who} mentioned you${n.channelName ? ` in #${n.channelName}` : ''}`
     : kind === 'reaction' ? `${who} reacted ${n.body.split(' ')[0]}` : kind === 'thread' ? `${who} replied in a thread${n.channelName ? ` in #${n.channelName}` : ''}` : (kind === 'badge' || kind === 'manager') ? `${who} ${n.body}` : who;
   const text = kind === 'reaction' ? n.body.split(' ').slice(1).join(' ') : n.body;
-  pushTo(userId, { title, body: text || (kind === 'ping' ? 'Tap to reply' : ''), tag: `n${n.id}`, icon: n.actor?.avatar || '/icons/icon-192.png',
-    url: n.channelId ? `/app?open=${n.channelId}&msg=${n.messageId || ''}` : n.actor ? `/app?dm=${n.actor.id}` : '/app', urgent: kind === 'ping' });
+  const link = n.channelId ? `/app?open=${n.channelId}&msg=${n.messageId || ''}` : n.actor ? `/app?dm=${n.actor.id}` : '/app';
+  pushTo(userId, { title, body: text || (kind === 'ping' ? 'Tap to reply' : ''), tag: `n${n.id}`, icon: n.actor?.avatar || '/icons/icon-192.png', url: link, urgent: kind === 'ping' });
+  auth.onNotify(userId, kind, n, { link });
 }
 /** Who can see a channel (user ids). */
 function audience(channelId) {
@@ -1372,7 +1373,8 @@ function originOf(req) {
   const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
   return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 }
-const auth = require('./auth')({ db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq, originOf, RESERVED, COLORS, AVATARS, teamsFor, github, send, readJson });
+const auth = require('./auth')({ db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq, originOf, RESERVED, COLORS, AVATARS, teamsFor, github, send, readJson,
+  isOnline: (id) => { for (const c of conns.values()) if (c.user.id === id) return true; return false; } });
 
 const search = require('./search')(moduleApi());
 const meets = require('./meets')(moduleApi());

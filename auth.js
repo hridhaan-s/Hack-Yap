@@ -15,6 +15,7 @@ const crypto = require('node:crypto');
 module.exports = function createAuth(x) {
   const { db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq, originOf, RESERVED, COLORS, teamsFor, github, send, readJson } = x;
   const AVATARS = x.AVATARS || [];
+  const isOnline = x.isOnline || (() => false);
   const mail = require('./mailer')();
 
   // ---------------------------------------------------------------- schema (add-only)
@@ -29,12 +30,15 @@ module.exports = function createAuth(x) {
     add('onboarded', 'INTEGER NOT NULL DEFAULT 1');
     add('google_id', 'TEXT');
     add('google_email', "TEXT DEFAULT ''");
+    add('email_pings', 'INTEGER NOT NULL DEFAULT 1');     // email me when someone pings me while I'm away
+    add('email_mentions', 'INTEGER NOT NULL DEFAULT 0');  // …or @mentions me
     db.exec(`
       CREATE UNIQUE INDEX IF NOT EXISTS users_google_id ON users(google_id) WHERE google_id IS NOT NULL;
       CREATE TABLE IF NOT EXISTS auth_tokens (
         hash TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         purpose TEXT NOT NULL, email TEXT NOT NULL, expires_at INTEGER NOT NULL, used_at INTEGER);
-      CREATE INDEX IF NOT EXISTS auth_tokens_user ON auth_tokens(user_id, purpose);`);
+      CREATE INDEX IF NOT EXISTS auth_tokens_user ON auth_tokens(user_id, purpose);
+      CREATE TABLE IF NOT EXISTS app_secrets (name TEXT PRIMARY KEY, value TEXT NOT NULL);`);
   }
 
   const GOOGLE_ID = process.env.GOOGLE_CLIENT_ID || '';
@@ -106,6 +110,7 @@ module.exports = function createAuth(x) {
       google: { enabled: googleEnabled, linked: !!u.google_id, email: u.google_email || '' },
       github: { enabled: github.oauthEnabled, linked: !!u.github_id, login: u.github_id ? u.github || '' : '' },
       mail: mail.enabled,
+      notify: { pings: !!u.email_pings, mentions: !!u.email_mentions },
     };
   }
   /** Sign-in methods left after removing `without`; you can't remove your last one. */
@@ -223,10 +228,67 @@ module.exports = function createAuth(x) {
     }
   }
 
+  // ---------------------------------------------------------------- email notifications (pings, @mentions)
+  // Sent only when the person has no Hack Yap tab open, after a short delay, and only if the
+  // notification is still unread by then. Confirmed emails only; throttled; one-click unsubscribe.
+  const SECRET = (() => {
+    const row = q(`SELECT value FROM app_secrets WHERE name = 'mail'`).get();
+    if (row) return row.value;
+    const v = crypto.randomBytes(32).toString('hex');
+    q(`INSERT INTO app_secrets (name, value) VALUES ('mail', ?)`).run(v);
+    return v;
+  })();
+  const unsubKey = (uid) => crypto.createHmac('sha256', SECRET).update(`unsub:${uid}`).digest('base64url').slice(0, 32);
+  let lastOrigin = '';
+  const publicUrl = () => (process.env.PUBLIC_URL || lastOrigin || '').replace(/\/$/, '');
+  const DELAY = Number(process.env.NOTIFY_EMAIL_DELAY_MS ?? 60000);
+  const PREF = { ping: 'email_pings', mention: 'email_mentions' };
+
+  /** Called by server.js for every notification. `n` = notifShape(), `link` = in-app path. */
+  function onNotify(userId, kind, n, { link }) {
+    if (!mail.enabled || !PREF[kind] || !publicUrl()) return;
+    if (isOnline(userId)) return;
+    const t = setTimeout(() => emailNotif(userId, kind, n, link).catch((e) => console.error('notify mail failed', e.message)), DELAY);
+    t.unref?.();
+  }
+  async function emailNotif(userId, kind, n, link) {
+    const u = getUser(userId);
+    if (!u || !u[PREF[kind]] || !u.email_verified || isOnline(userId)) return false;
+    const still = q('SELECT read_at FROM notifications WHERE id = ?').get(n.id);
+    if (!still || still.read_at) return false;        // seen in the app already, or deleted
+    const actor = n.actor?.id || 0;
+    if (!allow(`mail-pair:${userId}:${actor}`, 1, 10 * MIN) || !allow(`mail-user:${userId}`, 10, HOUR)) return false;
+    const base = publicUrl();
+    const who = n.actor?.name || 'Someone';
+    const where = n.channelName ? ` in #${n.channelName}` : n.dm ? ' in a DM' : '';
+    const note = String(n.body || '').trim();
+    const mailBody = kind === 'ping'
+      ? { subject: `${who} pinged you on Hack Yap`, heading: `${who} pinged you 👋`, text: note ? `“${note}”` : 'They want your attention. Jump in when you can.' }
+      : { subject: `${who} mentioned you${where}`, heading: `${who} mentioned you${where}`, text: note ? `“${note.length > 240 ? note.slice(0, 240) + '…' : note}”` : 'Open Hack Yap to see the message.' };
+    return mail.notify(u.email, { ...mailBody, url: base + link, unsub: `${base}/email/unsubscribe?u=${u.id}&k=${unsubKey(u.id)}&t=${kind}` });
+  }
+
   // ---------------------------------------------------------------- routes
   /** Handles auth pages + API. Returns true if it answered the request. */
   async function route(req, res, url) {
     const p = url.pathname, m = req.method;
+    if (!lastOrigin && /^https:/.test(originOf(req))) lastOrigin = originOf(req);
+
+    if (p === '/email/unsubscribe' && (m === 'GET' || m === 'POST')) {
+      const uid = Number(url.searchParams.get('u'));
+      const given = Buffer.from(String(url.searchParams.get('k') || '')), want = Buffer.from(unsubKey(uid || 0));
+      const good = !!uid && given.length === want.length && crypto.timingSafeEqual(given, want) && !!getUser(uid);
+      const which = url.searchParams.get('t') === 'mention' ? 'email_mentions' : 'email_pings';
+      if (good) q(`UPDATE users SET ${which} = 0 WHERE id = ?`).run(uid);
+      if (m === 'POST') return send(res, good ? 200 : 400, good ? { ok: true } : { error: 'Bad link.' }), true;
+      res.writeHead(good ? 200 : 400, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end(`<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hack Yap</title>
+<body style="margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#e8e8ee;font-family:-apple-system,Segoe UI,Inter,sans-serif;text-align:center;padding:24px">
+<div><h1 style="font-size:22px">${good ? 'Done. No more of those emails.' : 'That link doesn’t look right.'}</h1>
+<p style="color:#a1a1aa">${good ? `You won’t get emails for ${which === 'email_pings' ? 'pings' : '@mentions'}. Turn them back on any time in Sign-in &amp; security.` : 'Change email settings in Sign-in &amp; security instead.'}</p>
+<p><a href="/app" style="color:#7ce4ff">Open Hack Yap</a></p></div>`);
+      return true;
+    }
 
     if (p === '/auth/google' && m === 'GET') {
       if (!googleEnabled) return redirect(res, '/login?auth=off&p=google'), true;
@@ -382,6 +444,13 @@ module.exports = function createAuth(x) {
       return send(res, 200, { ok: true, account: accountInfo(getUser(u.id)) }), true;
     }
 
+    if (p === '/api/auth/prefs' && m === 'POST') {
+      const b = await readJson(req);
+      if ('emailPings' in b) q('UPDATE users SET email_pings = ? WHERE id = ?').run(b.emailPings ? 1 : 0, u.id);
+      if ('emailMentions' in b) q('UPDATE users SET email_mentions = ? WHERE id = ?').run(b.emailMentions ? 1 : 0, u.id);
+      return send(res, 200, { ok: true, account: accountInfo(getUser(u.id)) }), true;
+    }
+
     if (p === '/api/auth/signout-others' && m === 'POST') {
       q('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(u.id, cookies(req).freq_session);
       return send(res, 200, { ok: true }), true;
@@ -392,10 +461,10 @@ module.exports = function createAuth(x) {
 
   /** Account deletion (server.js): sever every way back in and stop all email. */
   function forget(userId) {
-    q(`UPDATE users SET google_id = NULL, google_email = '', github_id = NULL, github_email = '', email_verified = 0, has_password = 0
-      WHERE id = ?`).run(userId);
+    q(`UPDATE users SET google_id = NULL, google_email = '', github_id = NULL, github_email = '', email_verified = 0, has_password = 0,
+      email_pings = 0, email_mentions = 0 WHERE id = ?`).run(userId);
     q('DELETE FROM auth_tokens WHERE user_id = ?').run(userId);
   }
 
-  return { forget, route, googleEnabled, mailEnabled: mail.enabled, secureSuffix: SECURE };
+  return { forget, route, onNotify, emailNotif, googleEnabled, mailEnabled: mail.enabled, secureSuffix: SECURE };
 };

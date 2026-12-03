@@ -560,3 +560,6 @@ a.member { color: var(--label-2); text-decoration: none !important; }
 .acct-ok { color: var(--green); } .acct-warn { color: var(--orange); }
 .acct-act .btn { white-space: nowrap; }
 .acct-pw { display: grid; gap: 10px; margin: 6px 0 4px; padding: 12px; border-radius: 12px; background: var(--fill); }
+.acct-notify { display: grid; gap: 6px; padding: 12px 4px 4px; border-top: 1px solid var(--separator); }
+.acct-notify b { font-size: 14px; font-weight: 600; }
+.acct-notify small { color: var(--orange); font-size: 12.5px; }
