@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="o"><path d="M67 18 38 66h20l-7 36 32-50H62Z" fill="#f2f2f7"/></clipPath>
+    <pattern id="h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.8" cy="1.8" r="1" fill="#000"/></pattern>
+    <linearGradient id="f" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect width="120" height="120" fill="url(#f)"/></mask>
+  </defs>
+  <rect width="120" height="120" fill="#17171b"/>
+  <g fill="none" stroke="#3a3a40" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" opacity=".55"><path d="M67 18 38 66h20l-7 36 32-50H62Z" fill="#f2f2f7"/></g>
+  <g stroke="#f2f2f7" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M67 18 38 66h20l-7 36 32-50H62Z" fill="#30d158"/></g>
+  <g clip-path="url(#o)" mask="url(#m)"><rect width="120" height="120" fill="url(#h)" opacity=".7"/></g>
+</svg>

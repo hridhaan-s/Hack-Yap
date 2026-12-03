@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="o"><path d="M26 82V40l17 15 17-27 17 27 17-15v42Z" fill="#22b5ee"/>
+    <circle cx="60" cy="58" r="5" fill="#fff"/><circle cx="42" cy="64" r="3" fill="#fff"/><circle cx="78" cy="64" r="3" fill="#fff"/></clipPath>
+    <pattern id="h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.8" cy="1.8" r="1" fill="#09607f"/></pattern>
+    <linearGradient id="f" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect width="120" height="120" fill="url(#f)"/></mask>
+  </defs>
+  <rect width="120" height="120" fill="#ddf6ff"/>
+  <g fill="none" stroke="#22b5ee" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" opacity=".55"><path d="M26 82V40l17 15 17-27 17 27 17-15v42Z" fill="#22b5ee"/><path d="M26 72h68" fill="none"/>
+    <circle cx="60" cy="58" r="5" fill="#fff"/><circle cx="42" cy="64" r="3" fill="#fff"/><circle cx="78" cy="64" r="3" fill="#fff"/></g>
+  <g stroke="#09607f" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M26 82V40l17 15 17-27 17 27 17-15v42Z" fill="#22b5ee"/><path d="M26 72h68" fill="none"/>
+    <circle cx="60" cy="58" r="5" fill="#fff"/><circle cx="42" cy="64" r="3" fill="#fff"/><circle cx="78" cy="64" r="3" fill="#fff"/></g>
+  <g clip-path="url(#o)" mask="url(#m)"><rect width="120" height="120" fill="url(#h)" opacity=".7"/></g>
+</svg>

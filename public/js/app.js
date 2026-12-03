@@ -207,7 +207,7 @@ function send(obj) {
 function onEvent(m) {
   switch (m.t) {
     case 'hello': S.cid = m.cid; S.offset = m.serverNow - Date.now(); FM.onConnect(); break;
-    case 'fm.state': case 'fm.onair': case 'fm.onair.all': FM.onEvent(m); break;
+    case 'fm.state': case 'fm.onair': case 'fm.onair.all': case 'fm.gone': FM.onEvent(m); break;
     case 'msg': onMessage(m); break;
     case 'typing': onTyping(m); break;
     case 'react': {

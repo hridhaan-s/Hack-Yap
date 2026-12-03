@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="o"><path d="M60 24 24 88h72Z" fill="#6366f1"/><path d="M60 54 48 88h24Z" fill="#fff"/></clipPath>
+    <pattern id="h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.8" cy="1.8" r="1" fill="#2c2a85"/></pattern>
+    <linearGradient id="f" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect width="120" height="120" fill="url(#f)"/></mask>
+  </defs>
+  <rect width="120" height="120" fill="#e6e7ff"/>
+  <g fill="none" stroke="#6366f1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" opacity=".55"><path d="M60 24 24 88h72Z" fill="#6366f1"/><path d="M60 54 48 88h24Z" fill="#fff"/><path d="M60 24V12l10 5-10 5" fill="none"/><path d="M16 88h88" fill="none"/></g>
+  <g stroke="#2c2a85" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M60 24 24 88h72Z" fill="#6366f1"/><path d="M60 54 48 88h24Z" fill="#fff"/><path d="M60 24V12l10 5-10 5" fill="none"/><path d="M16 88h88" fill="none"/></g>
+  <g clip-path="url(#o)" mask="url(#m)"><rect width="120" height="120" fill="url(#h)" opacity=".7"/></g>
+</svg>

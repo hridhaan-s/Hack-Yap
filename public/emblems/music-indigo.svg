@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <defs>
+    <clipPath id="o"><path d="M50 38l38-10v12l-38 10Z" fill="#6366f1"/>
+    <ellipse cx="40" cy="80" rx="11" ry="9" fill="#6366f1"/><ellipse cx="78" cy="68" rx="11" ry="9" fill="#6366f1"/></clipPath>
+    <pattern id="h" width="3.6" height="3.6" patternUnits="userSpaceOnUse" patternTransform="rotate(30)"><circle cx="1.8" cy="1.8" r="1" fill="#2c2a85"/></pattern>
+    <linearGradient id="f" x1="1" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#fff"/><stop offset=".5" stop-color="#fff" stop-opacity="0"/></linearGradient>
+    <mask id="m"><rect width="120" height="120" fill="url(#f)"/></mask>
+  </defs>
+  <rect width="120" height="120" fill="#e6e7ff"/>
+  <g fill="none" stroke="#6366f1" stroke-width="11" stroke-linejoin="round" stroke-linecap="round" opacity=".55"><path d="M50 38l38-10v12l-38 10Z" fill="#6366f1"/><path d="M50 40v40M88 30v38" fill="none"/>
+    <ellipse cx="40" cy="80" rx="11" ry="9" fill="#6366f1"/><ellipse cx="78" cy="68" rx="11" ry="9" fill="#6366f1"/></g>
+  <g stroke="#2c2a85" stroke-width="3.6" stroke-linejoin="round" stroke-linecap="round"><path d="M50 38l38-10v12l-38 10Z" fill="#6366f1"/><path d="M50 40v40M88 30v38" fill="none"/>
+    <ellipse cx="40" cy="80" rx="11" ry="9" fill="#6366f1"/><ellipse cx="78" cy="68" rx="11" ry="9" fill="#6366f1"/></g>
+  <g clip-path="url(#o)" mask="url(#m)"><rect width="120" height="120" fill="url(#h)" opacity=".7"/></g>
+</svg>

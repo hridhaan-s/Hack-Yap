@@ -56,7 +56,8 @@ const FM = {
 
   onConnect() {
     send({ t: 'fm.onair.list' });
-    if (this.key) send({ t: 'fm.tune', key: this.key });
+    if (!this.key) this.key = store.get('fmkey', null); // stay tuned across reloads
+    if (this.key) send({ t: 'fm.tune', key: this.key, quiet: true });
   },
 
   onEvent(m) {
@@ -70,6 +71,8 @@ const FM = {
       if (m.state.current?.id !== prevId) { this.lyrics = { id: null, data: null }; if (this.np) this.loadLyrics(); }
       this.sync(); this.renderBar(); this.renderNP(); this.renderSide();
       if (this.open && this.tab === 'foryou') this.renderView();
+    } else if (m.t === 'fm.gone') {
+      if (this.key === m.key) this.untune();
     } else if (m.t === 'fm.onair') {
       this.onair.set(m.room.key, m.room);
       this.renderSide(); renderChannels(); renderInspector();
@@ -101,11 +104,12 @@ const FM = {
     this.unlock();
     send({ t: 'fm.tune', key });
     if (key === 'me') key = this.myKey();
-    this.key = key;
+    this.key = key; store.set('fmkey', key);
+    this.sync(true);
   },
   untune() {
     send({ t: 'fm.untune' });
-    this.key = null; this.st = null;
+    this.key = null; this.st = null; store.set('fmkey', null);
     if (this.audio) { this.audio.pause(); this.audio.removeAttribute('src'); delete this.audio.dataset.id; this.audio.load(); }
     this.renderBar(); this.setNP(false); this.renderSide();
   },

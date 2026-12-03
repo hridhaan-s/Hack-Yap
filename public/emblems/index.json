@@ -1,0 +1,34 @@
+{
+ "emblems": [
+  "rocket",
+  "bolt",
+  "planet",
+  "laptop",
+  "terminal",
+  "coffee",
+  "gamepad",
+  "headphones",
+  "flame",
+  "robot",
+  "tent",
+  "cube",
+  "crown",
+  "star",
+  "music",
+  "globe"
+ ],
+ "colours": {
+  "red": "#ff3b4e",
+  "orange": "#ff8a1f",
+  "yellow": "#ffd60a",
+  "green": "#2fbf4a",
+  "teal": "#14b8a6",
+  "sky": "#22b5ee",
+  "blue": "#1f7bff",
+  "indigo": "#6366f1",
+  "purple": "#8b5cf6",
+  "pink": "#e070e0",
+  "rose": "#ff4f9a",
+  "night": "#f2f2f7"
+ }
+}

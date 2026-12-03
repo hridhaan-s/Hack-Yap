@@ -242,3 +242,10 @@
 .cx-hand .icon { color: #000; }
 .emo-tabs button { color: var(--label-3); display: grid; place-items: center; }
 .emo-tabs button.on { color: var(--label); }
+/* ---- workspace / channel emblems */
+.emblems { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 7px; }
+.emblems button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; overflow: hidden; background: none; cursor: pointer; transition: transform .15s var(--spring); }
+.emblems button img { width: 100%; height: 100%; display: block; }
+.emblems button:hover { transform: scale(1.06); }
+.emblems button.on { box-shadow: 0 0 0 2px #0e0e10, 0 0 0 4px #fff; }
+.studio-prev canvas { border-radius: 22%; }

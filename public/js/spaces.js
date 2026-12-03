@@ -2,10 +2,11 @@
    Globals from app.js: S, $, $$, esc, icon, avatar, api, send, toast, sheet, closeScrim, popMenu, user, channel, teamOf,
    openTeam, openChannel, renderChannels, renderRail, renderHeader, renderFeed, renderInspector, uploadBlob, md, filesHTML, timeOf, dayLabel. */
 const Spaces = (() => {
-  const GRADS = [
-    ['#ff375f', '#ff9f0a'], ['#5e5ce6', '#bf5af2'], ['#0a84ff', '#64d2ff'], ['#30d158', '#a8ff60'],
-    ['#ff9f0a', '#ffd60a'], ['#1c1c1e', '#3a3a3c'], ['#bf5af2', '#ff375f'], ['#00c7be', '#0a84ff'],
-  ];
+  /** Illustrated emblems (public/emblems/<emblem>-<colour>.svg) for workspaces and channels. */
+  const EMBLEMS = ['rocket', 'bolt', 'planet', 'laptop', 'terminal', 'coffee', 'gamepad', 'headphones', 'flame', 'robot', 'tent', 'cube', 'crown', 'star', 'music', 'globe'];
+  const ECOLOURS = { red: '#ff3b4e', orange: '#ff8a1f', yellow: '#ffd60a', green: '#2fbf4a', teal: '#14b8a6', sky: '#22b5ee', blue: '#1f7bff', indigo: '#6366f1', purple: '#8b5cf6', pink: '#e070e0', rose: '#ff4f9a', night: '#2c2c30' };
+  const emblemUrl = (e, c) => `/emblems/${e}-${c}.svg`;
+  const defaultEmblem = (id) => { const ks = Object.keys(ECOLOURS).slice(0, 11), n = Math.abs(Number(id) || 0); return emblemUrl(EMBLEMS[n % EMBLEMS.length], ks[(n * 7 + 3) % ks.length]); };
   /** Render an SVG glyph (from ICONS) to an Image, cached, for drawing on canvas. */
   const glyphCache = new Map();
   function glyphImage(key, onload) {
@@ -26,7 +27,7 @@ const Spaces = (() => {
   }
   /** Workspace badge for the rail and headers. */
   function teamBadge(t) {
-    return t?.icon ? `<img class="team-ico" src="${esc(t.icon)}" alt="">` : esc((String(t?.name || '?').trim()[0] || '?').toUpperCase());
+    return `<img class="team-ico" src="${esc(t?.icon || defaultEmblem(t?.id))}" alt="">`;
   }
 
   // ------------------------------------------------------------------ roles + badges
@@ -51,7 +52,9 @@ const Spaces = (() => {
 
   // ------------------------------------------------------------------ icon studio: crop an upload or make one from a glyph + gradient
   function iconStudio({ title, name, current, onSave, onRemove }) {
-    const st = { mode: 'make', glyph: GLYPH_KEYS[0], text: '', grad: 0, img: null, gif: null, zoom: 1, x: 0, y: 0 };
+    const cur = String(current || '').match(/^\/emblems\/([a-z]+)-([a-z]+)\.svg$/);
+    const st = { mode: 'make', emblem: cur ? cur[1] : EMBLEMS[0], colour: cur ? cur[2] : 'blue', img: null, gif: null, zoom: 1, x: 0, y: 0 };
+    const emImg = new Map();
     const SIZE = 512;
     sheet(`<h3>${esc(title)}</h3><p class="sub">Upload a picture or make one. It shows in the sidebar, header and search.</p>
       <div class="studio">
@@ -59,11 +62,10 @@ const Spaces = (() => {
         <div class="studio-side">
           <div class="seg"><button type="button" data-sm="make">Make one</button><button type="button" data-sm="upload">Upload</button></div>
           <div id="stMake">
-            <label class="studio-l">Symbol</label>
-            <div class="glyphs">${GLYPH_KEYS.map((g) => `<button type="button" data-g="${g}" title="${g}">${icon(g, 17)}</button>`).join('')}</div>
-            <input class="input" id="stG" maxlength="2" placeholder="Or type 1–2 letters">
+            <label class="studio-l">Emblem</label>
+            <div class="emblems" id="stEm"></div>
             <label class="studio-l">Colour</label>
-            <div class="grads">${GRADS.map((g, i) => `<button type="button" data-gr="${i}" style="background:linear-gradient(135deg,${g[0]},${g[1]})"></button>`).join('')}</div>
+            <div class="grads">${Object.entries(ECOLOURS).map(([k, c]) => `<button type="button" data-gr="${k}" title="${k}" style="background:${c}"></button>`).join('')}</div>
           </div>
           <div id="stUp" hidden>
             <button type="button" class="btn btn-secondary" id="stPick">${icon('camera', 15)} Choose image</button>
@@ -80,21 +82,12 @@ const Spaces = (() => {
       const draw = () => {
         cx.clearRect(0, 0, SIZE, SIZE);
         if (st.mode === 'make') {
-          const g = GRADS[st.grad], gr = cx.createLinearGradient(0, 0, SIZE, SIZE);
-          gr.addColorStop(0, g[0]); gr.addColorStop(1, g[1]);
-          cx.fillStyle = gr; cx.fillRect(0, 0, SIZE, SIZE);
-          // subtle scanlines for the hacky vibe
-          cx.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < SIZE; y += 6) cx.fillRect(0, y, SIZE, 2);
-          cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 24; cx.shadowOffsetY = 8;
-          if (st.text) {
-            cx.font = `700 ${st.text.length > 1 ? 210 : 280}px ui-monospace, "JetBrains Mono", Menlo, monospace`;
-            cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#fff';
-            cx.fillText(st.text, SIZE / 2, SIZE / 2 + 10);
-          } else {
-            const g = glyphImage(st.glyph, draw);
-            if (g.complete && g.naturalWidth) cx.drawImage(g, SIZE * 0.2, SIZE * 0.2, SIZE * 0.6, SIZE * 0.6);
-          }
-          cx.shadowColor = 'transparent';
+          const u = emblemUrl(st.emblem, st.colour);
+          let im = emImg.get(u);
+          if (!im) { im = new Image(); im.onload = draw; im.src = u; emImg.set(u, im); }
+          if (im.complete && im.naturalWidth) cx.drawImage(im, 0, 0, SIZE, SIZE);
+          $('#stEm', el).innerHTML = EMBLEMS.map((e) => `<button type="button" data-g="${e}" class="${e === st.emblem ? 'on' : ''}" title="${e}"><img src="${emblemUrl(e, st.colour)}" alt=""></button>`).join('');
+          $$('[data-g]', el).forEach((b) => b.onclick = () => { st.emblem = b.dataset.g; draw(); });
         } else if (st.img) {
           const b = st.img, side = Math.min(b.width, b.height) / st.zoom;
           const sx = Math.max(0, Math.min(b.width - side, (b.width - side) / 2 + st.x)), sy = Math.max(0, Math.min(b.height - side, (b.height - side) / 2 + st.y));
@@ -105,17 +98,12 @@ const Spaces = (() => {
           cx.fillStyle = '#636366'; cx.font = '600 40px system-ui'; cx.textAlign = 'center'; cx.fillText('Choose an image', SIZE / 2, SIZE / 2);
         }
         $$('[data-sm]', el).forEach((b) => b.classList.toggle('on', b.dataset.sm === st.mode));
-        $$('[data-g]', el).forEach((b) => b.classList.toggle('on', !st.text && b.dataset.g === st.glyph));
-        $$('[data-gr]', el).forEach((b) => b.classList.toggle('on', Number(b.dataset.gr) === st.grad));
+        $$('[data-gr]', el).forEach((b) => b.classList.toggle('on', b.dataset.gr === st.colour));
         $('#stMake', el).hidden = st.mode !== 'make'; $('#stUp', el).hidden = st.mode !== 'upload';
         $('#stHint', el).style.opacity = st.mode === 'upload' && st.img && !st.gif ? 1 : 0;
       };
-      // seed glyph from the name's first letter for a nice default
-      if (name && !current) { const ch = String(name).replace(/[^a-z0-9]/gi, '')[0]; if (ch) st.text = ch.toUpperCase(); }
       $$('[data-sm]', el).forEach((b) => b.onclick = () => { st.mode = b.dataset.sm; draw(); if (st.mode === 'upload' && !st.img) $('#stF', el).click(); });
-      $$('[data-g]', el).forEach((b) => b.onclick = () => { st.glyph = b.dataset.g; st.text = ''; $('#stG', el).value = ''; draw(); });
-      $('#stG', el).oninput = (e) => { st.text = e.target.value.replace(/[^\x21-\x7e]/g, '').slice(0, 2).toUpperCase(); draw(); };
-      $$('[data-gr]', el).forEach((b) => b.onclick = () => { st.grad = Number(b.dataset.gr); draw(); });
+      $$('[data-gr]', el).forEach((b) => b.onclick = () => { st.colour = b.dataset.gr; draw(); });
       $('#stPick', el).onclick = () => $('#stF', el).click();
       $('#stF', el).onchange = async (e) => {
         const f = e.target.files[0]; if (!f) return;
@@ -137,12 +125,13 @@ const Spaces = (() => {
       $('#stSave', el).onclick = async () => {
         const btn = $('#stSave', el); btn.disabled = true; btn.textContent = 'Saving…';
         try {
+          if (st.mode === 'make') { await onSave({ iconPreset: emblemUrl(st.emblem, st.colour) }); closeScrim(); return; }
           let blob;
           if (st.mode === 'upload' && st.gif && st.zoom === 1 && !st.x && !st.y) blob = st.gif;
           else if (st.mode === 'upload' && !st.img) throw new Error('Choose an image first.');
           else blob = await new Promise((r) => cv.toBlob(r, 'image/webp', 0.92));
           const up = await uploadBlob(blob, blob.type === 'image/gif' ? 'icon.gif' : 'icon.webp');
-          await onSave(up.id);
+          await onSave({ iconUpload: up.id });
           closeScrim();
         } catch (x) { $('#err', el).textContent = x.message || 'Upload failed'; btn.disabled = false; btn.textContent = 'Save'; }
       };
@@ -225,7 +214,7 @@ const Spaces = (() => {
       $$('[data-tab]', el).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(el); });
       if (manage) $('#csIco', el).onclick = () => iconStudio({
         title: `Icon for #${cc.name}`, name: cc.name, current: cc.icon,
-        onSave: async (uploadId) => { const r = await api(`/api/channels/${id}`, { method: 'PATCH', body: { iconUpload: uploadId } }); upsertChannel(r.channel); toast('Channel icon updated'); },
+        onSave: async (body) => { const r = await api(`/api/channels/${id}`, { method: 'PATCH', body }); upsertChannel(r.channel); toast('Channel icon updated'); },
         onRemove: async () => { const r = await api(`/api/channels/${id}`, { method: 'PATCH', body: { removeIcon: true } }); upsertChannel(r.channel); },
       });
       const err = (x) => { $('#err', el).textContent = x.message; };
@@ -350,7 +339,7 @@ const Spaces = (() => {
       const patch = async (body, msg) => { try { const r = await api(`/api/teams/${S.team}`, { method: 'PATCH', body }); applyTeam(r.team); draw(el); if (msg) toast(msg); } catch (x) { err(x); } };
       if (owner) $('#tsIco', el).onclick = () => iconStudio({
         title: `Icon for ${tt.name}`, name: tt.name, current: tt.icon,
-        onSave: async (uploadId) => { const r = await api(`/api/teams/${S.team}`, { method: 'PATCH', body: { iconUpload: uploadId } }); applyTeam(r.team); toast('Workspace icon updated'); },
+        onSave: async (body) => { const r = await api(`/api/teams/${S.team}`, { method: 'PATCH', body }); applyTeam(r.team); toast('Workspace icon updated'); },
         onRemove: async () => { const r = await api(`/api/teams/${S.team}`, { method: 'PATCH', body: { removeIcon: true } }); applyTeam(r.team); },
       });
       $('#tsName', el) && ($('#tsName', el).onchange = (e) => patch({ name: e.target.value }, 'Renamed'));

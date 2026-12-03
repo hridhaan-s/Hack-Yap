@@ -414,6 +414,25 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
   // ------------------------------------------------------------ frequencies (synced rooms)
   /** key -> { key, kind, ownerId?, channelId?, current, queue, prev, startedAt, paused, pausedPos, rate, radio, listeners:Set<cid> } */
   const rooms = new Map();
+  // Rooms survive restarts/deploys: their state is saved here and restored (paused where they were) on boot.
+  db.exec('CREATE TABLE IF NOT EXISTS fm_rooms (key TEXT PRIMARY KEY, state TEXT NOT NULL, updated_at INTEGER NOT NULL)');
+  const saveQ = q('INSERT INTO fm_rooms (key, state, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET state = excluded.state, updated_at = excluded.updated_at');
+  const dirty = new Set();
+  function persist(r) {
+    dirty.add(r.key);
+    if (persist.t) return;
+    persist.t = setTimeout(() => {
+      persist.t = null;
+      for (const k of dirty) {
+        const x = rooms.get(k); if (!x) continue;
+        try {
+          if (!x.current && !x.queue.length) q('DELETE FROM fm_rooms WHERE key = ?').run(k);
+          else saveQ.run(k, JSON.stringify({ current: x.current, queue: x.queue.slice(0, 200), prev: x.prev.slice(-20), pos: position(x), paused: x.paused, autoPaused: x.autoPaused, rate: x.rate, radio: x.radio }), now());
+        } catch (e) { console.error('fm persist', e.message); }
+      }
+      dirty.clear();
+    }, 1000);
+  }
   function room(key) {
     let r = rooms.get(key);
     if (!r) {
@@ -421,9 +440,23 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       r = { key, kind: kind === 'u' ? 'user' : 'channel', ownerId: kind === 'u' ? Number(id) : null, channelId: kind === 'c' ? Number(id) : null,
         current: null, queue: [], prev: [], startedAt: 0, paused: true, pausedPos: 0, rate: 1, radio: true, listeners: new Set() };
       rooms.set(key, r);
+      const saved = q('SELECT state FROM fm_rooms WHERE key = ?').get(key);
+      if (saved) {
+        try {
+          const st = JSON.parse(saved.state);
+          Object.assign(r, { current: st.current || null, queue: st.queue || [], prev: st.prev || [], rate: st.rate || 1, radio: st.radio !== false,
+            paused: true, pausedPos: Math.max(0, st.pos || 0), autoPaused: !st.paused || !!st.autoPaused });
+        } catch {}
+      }
     }
     return r;
   }
+  /** Keep the music going: a room that paused only because everyone left picks up where it was when someone tunes back in. */
+  function wake(r) {
+    if (r.current && r.paused && r.autoPaused) { r.paused = false; r.startedAt = now() - (r.pausedPos / r.rate) * 1000; }
+    r.autoPaused = false;
+  }
+  for (const row of q('SELECT key FROM fm_rooms').all()) if (/^(u|c):\d+$/.test(row.key)) room(row.key);
   const position = (r) => (r.paused ? r.pausedPos : ((now() - r.startedAt) / 1000) * r.rate);
   function canAccess(userId, key) {
     const m = /^(u|c):(\d+)$/.exec(String(key)); if (!m) return false;
@@ -457,6 +490,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
   function push(r) {
     const snap = JSON.stringify({ t: 'fm.state', state: snapshot(r) });
     for (const cid of r.listeners) { const c = conns.get(cid); if (c && c.ws.readyState === 1) c.ws.send(snap); }
+    persist(r);
     broadcastSummary(r, { t: 'fm.onair', room: summary(r) });
   }
   function start(r, track) {
@@ -484,7 +518,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
     const r = rooms.get(c.fm); c.fm = null;
     if (!r) return;
     r.listeners.delete(cid);
-    if (!r.listeners.size && !r.paused) { r.pausedPos = position(r); r.paused = true; }
+    if (!r.listeners.size && !r.paused) { r.pausedPos = position(r); r.paused = true; r.autoPaused = true; }
     push(r);
   }
 
@@ -500,11 +534,12 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       return true;
     }
     if (!key) key = c.fm;
-    if (!key || !canAccess(me.id, key)) { emit(c.ws, { t: 'toast', text: 'You can’t tune into that frequency.' }); return true; }
+    if (!key || !canAccess(me.id, key)) { emit(c.ws, { t: 'fm.gone', key }); if (!m.quiet) emit(c.ws, { t: 'toast', text: 'You can’t tune into that frequency.' }); return true; }
     const r = room(key);
 
     if (m.t === 'fm.tune') {
       if (c.fm !== key) { untune(cid); c.fm = key; r.listeners.add(cid); }
+      wake(r);
       if (r.current && !r.paused) recordHistory([me.id], r.current.id);
       push(r);
       return true;
@@ -523,7 +558,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
     } else if (m.t === 'fm.ctl') {
       const pos = position(r);
       switch (m.action) {
-        case 'pause': if (!r.paused) { r.paused = true; r.pausedPos = pos; } break;
+        case 'pause': if (!r.paused) { r.paused = true; r.pausedPos = pos; } r.autoPaused = false; break;
         case 'play': if (r.paused && r.current) { r.paused = false; r.startedAt = now() - (pos / r.rate) * 1000; } break;
         case 'seek': { const s = Math.max(0, Number(m.pos) || 0); if (r.paused) r.pausedPos = s; else r.startedAt = now() - (s / r.rate) * 1000; break; }
         case 'rate': {
