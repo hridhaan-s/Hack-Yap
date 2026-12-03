@@ -55,6 +55,21 @@ Back up `./data/frequency.db` (the cache can be re-downloaded):
 docker compose exec frequency node -e "new (require('node:sqlite').DatabaseSync)('/data/frequency.db').exec(\"VACUUM INTO '/data/backup.db'\")"
 ```
 
+## Calls: set up a TURN relay (important)
+Calls connect directly between people when they can. Across different home/mobile networks
+(Jio, Airtel, college Wi-Fi…) that often fails, and a **TURN relay** carries the audio/video instead.
+Pick one, put the values in `.env`, then `docker compose --profile tunnel up -d` (or `domain`):
+
+- **Easiest: Cloudflare Realtime TURN (free tier, no router changes).** In dash.cloudflare.com go to
+  Realtime → TURN Server → Create, then copy the **Key ID** and **API token** into
+  `CF_TURN_KEY_ID` / `CF_TURN_API_TOKEN`.
+- **Self-hosted coturn:** open **UDP+TCP 3478** and **UDP 49160–49250** on the router to this
+  machine, set `TURN_SECRET` (long random), `TURN_EXTERNAL_IP` (your public IP) and
+  `TURN_URLS=turn:<public-ip>:3478?transport=udp,turn:<public-ip>:3478?transport=tcp`, then
+  `docker compose --profile turn up -d`.
+
+Check it: in a call, the top bar says **Connected · relay** when the relay is being used, and each
+person's tile shows signal bars (hover for ms / loss).
+
 ## Known limits (beta)
-- Voice calls between very different networks may need a **TURN server** (coturn). It's not set up yet; we'll add it if calls fail to connect.
 - The music downloader (yt-dlp) occasionally breaks when YouTube changes things. `yt-dlp -U` (above) fixes it.

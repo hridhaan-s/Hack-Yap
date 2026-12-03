@@ -1164,7 +1164,7 @@ $('#stageClose').onclick = () => { $('#stage').classList.remove('show'); $('#sta
 // ====================================================================== calls (WebRTC mesh, perfect negotiation)
 const ICE = [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }];
 const Call = {
-  channelId: null, local: null, cam: null, screen: null, peers: new Map(), startedAt: 0,
+  channelId: null, local: null, cam: null, screen: null, peers: new Map(), startedAt: 0, ice: null, iceAt: 0, turn: false, warned: false,
   muted: false, deaf: false, sharing: false, focus: null,
   dev: store.get('devices', { mic: '', cam: '', out: '' }),
   ctx: null, meters: new Map(), speaking: new Set(),
@@ -1174,6 +1174,10 @@ const Call = {
   async join(channelId) {
     if (this.channelId === channelId) { S.view = 'call'; renderHeader(); renderCallView(); return; }
     if (this.channelId) this.leave();
+    if (!this.ice || Date.now() - this.iceAt > 3600e3) {
+      const r = await api('/api/ice').catch(() => null);
+      if (r) { this.ice = r.iceServers; this.turn = r.turn; this.iceAt = Date.now(); }
+    }
     try { this.local = await navigator.mediaDevices.getUserMedia({ audio: this.audioConstraints(), video: false }); }
     catch { try { this.local = await navigator.mediaDevices.getUserMedia({ audio: true }); } catch { toast('Microphone blocked. Allow it in your browser to join calls.'); return; } }
     this.ctx = this.ctx || new AudioContext();
@@ -1192,7 +1196,7 @@ const Call = {
     if (!silent) send({ t: 'call.leave' });
     for (const cid of [...this.peers.keys()]) this.drop(cid, true);
     for (const s of [this.local, this.cam, this.screen]) s?.getTracks().forEach((t) => t.stop());
-    this.local = this.cam = this.screen = null; this.channelId = null; this.sharing = false; this.deaf = false;
+    this.local = this.cam = this.screen = null; this.channelId = null; this.sharing = false; this.deaf = false; this.warned = false;
     this.meters.clear(); this.speaking.clear();
     S.view = 'chat';
     this.closePip();
@@ -1203,12 +1207,31 @@ const Call = {
 
   peer(cid) {
     if (this.peers.has(cid)) return this.peers.get(cid);
-    const pc = new RTCPeerConnection({ iceServers: ICE });
-    const p = { pc, polite: Number(S.cid) < Number(cid), makingOffer: false, ignoreOffer: false, audio: null, streams: new Map(), camSender: null, screenSender: null };
+    const pc = new RTCPeerConnection({ iceServers: this.ice || ICE, iceCandidatePoolSize: 2, bundlePolicy: 'max-bundle' });
+    const p = { pc, polite: Number(S.cid) < Number(cid), makingOffer: false, ignoreOffer: false, audio: null, streams: new Map(), camSender: null, screenSender: null,
+      state: 'connecting', q: null, since: Date.now(), repairT: null };
     this.peers.set(cid, p);
     this.local?.getTracks().forEach((t) => pc.addTrack(t, this.local));
-    if (this.cam) p.camSender = pc.addTrack(this.cam.getVideoTracks()[0], this.cam);
-    if (this.screen) p.screenSender = pc.addTrack(this.screen.getVideoTracks()[0], this.screen);
+    if (this.cam) p.camSender = this.tune(pc.addTrack(this.cam.getVideoTracks()[0], this.cam), 'cam');
+    if (this.screen) p.screenSender = this.tune(pc.addTrack(this.screen.getVideoTracks()[0], this.screen), 'screen');
+    pc.onconnectionstatechange = () => {
+      const st = pc.connectionState;
+      p.state = st;
+      clearTimeout(p.repairT);
+      if (st === 'connected') { p.since = Date.now(); p.failedAt = 0; }
+      // a blip (Wi-Fi switch, sleep): give it 2.5 s, then renegotiate network paths
+      if (st === 'disconnected') p.repairT = setTimeout(() => { if (pc.connectionState === 'disconnected') pc.restartIce?.(); }, 2500);
+      if (st === 'failed') {
+        p.failedAt = p.failedAt || Date.now();
+        pc.restartIce?.();
+        if (!this.turn && !this.warned) {
+          this.warned = true;
+          const m = (S.calls[this.channelId] || []).find((x) => x.cid === cid);
+          toast(`Couldn’t connect to ${m ? user(m.userId).name.split(' ')[0] : 'someone'}. Your server needs a TURN relay (see DEPLOY.md).`, 7000);
+        }
+      }
+      paintQuality();
+    };
 
     pc.onnegotiationneeded = async () => {
       try { p.makingOffer = true; await pc.setLocalDescription(); this.signal(cid, { description: pc.localDescription }); }
@@ -1216,6 +1239,7 @@ const Call = {
     };
     pc.onicecandidate = ({ candidate }) => { if (candidate) this.signal(cid, { candidate }); };
     pc.oniceconnectionstatechange = () => { if (pc.iceConnectionState === 'failed') pc.restartIce?.(); };
+    pc.onsignalingstatechange = () => { if (pc.signalingState === 'stable') for (const snd of pc.getSenders()) if (snd.track?.kind === 'video') this.tune(snd, snd === p.screenSender ? 'screen' : 'cam'); };
     pc.ontrack = ({ track, streams }) => {
       const stream = streams[0] || new MediaStream([track]);
       if (track.kind === 'audio') {
@@ -1286,7 +1310,7 @@ const Call = {
     } catch { toast('Camera blocked or not found'); return; }
     const track = this.cam.getVideoTracks()[0];
     track.onended = () => { if (this.cam) this.toggleCam(); };
-    for (const p of this.peers.values()) p.camSender = p.pc.addTrack(track, this.cam);
+    for (const p of this.peers.values()) p.camSender = this.tune(p.pc.addTrack(track, this.cam), 'cam');
     send({ t: 'call.update', cam: true, camStream: this.cam.id });
     refreshCall();
   },
@@ -1297,7 +1321,7 @@ const Call = {
     const track = this.screen.getVideoTracks()[0];
     track.contentHint = 'detail';
     track.onended = () => this.stopShare();
-    for (const p of this.peers.values()) p.screenSender = p.pc.addTrack(track, this.screen);
+    for (const p of this.peers.values()) p.screenSender = this.tune(p.pc.addTrack(track, this.screen), 'screen');
     this.sharing = true; this.focus = 'screen:' + S.cid;
     send({ t: 'call.update', sharing: true, screenStream: this.screen.id });
     S.view = 'call';
@@ -1311,6 +1335,49 @@ const Call = {
     this.screen = null; this.sharing = false;
     send({ t: 'call.update', sharing: false, screenStream: '' });
     refreshCall();
+  },
+
+  /** Bitrate/quality hints: screens stay sharp (text!), cameras stay smooth. */
+  tune(sender, kind) {
+    try {
+      const prm = sender.getParameters();
+      if (!prm.encodings || !prm.encodings.length) return sender; // re-applied once negotiation settles
+      const e = prm.encodings[0];
+      if (kind === 'screen') { e.maxBitrate = 2_500_000; e.maxFramerate = 30; prm.degradationPreference = 'maintain-resolution'; }
+      else { e.maxBitrate = 1_200_000; e.maxFramerate = 30; prm.degradationPreference = 'balanced'; }
+      e.priority = kind === 'screen' ? 'high' : 'medium';
+      sender.setParameters(prm).catch(() => {});
+    } catch {}
+    return sender;
+  },
+
+  /** Every 2 s: round-trip time, packet loss and whether we go direct or through a relay. */
+  async measure() {
+    if (!this.channelId) return;
+    for (const p of this.peers.values()) {
+      if (p.pc.connectionState !== 'connected') { p.q = null; continue; }
+      try {
+        const stats = await p.pc.getStats();
+        let rtt = null, lost = 0, recv = 0, relay = false, pairId = null;
+        stats.forEach((r) => { if (r.type === 'transport' && r.selectedCandidatePairId) pairId = r.selectedCandidatePairId; });
+        stats.forEach((r) => {
+          if (r.type === 'candidate-pair' && (r.id === pairId || (!pairId && r.nominated && r.state === 'succeeded'))) {
+            rtt = r.currentRoundTripTime;
+            const loc = stats.get(r.localCandidateId), rem = stats.get(r.remoteCandidateId);
+            relay = loc?.candidateType === 'relay' || rem?.candidateType === 'relay';
+          }
+          if (r.type === 'inbound-rtp' && r.kind === 'audio') { lost += r.packetsLost || 0; recv += r.packetsReceived || 0; }
+        });
+        const prev = p.lastLoss || { lost: 0, recv: 0 };
+        const dl = lost - prev.lost, dr = recv - prev.recv;
+        p.lastLoss = { lost, recv };
+        const loss = dr + dl > 0 ? dl / (dr + dl) : 0;
+        const ms = rtt != null ? Math.round(rtt * 1000) : null;
+        const level = ms == null ? 3 : loss > 0.08 || ms > 450 ? 1 : loss > 0.02 || ms > 220 ? 2 : 3;
+        p.q = { ms, loss, relay, level };
+      } catch { p.q = null; }
+    }
+    paintQuality();
   },
 
   /** Swap microphone / camera without dropping the call. */
@@ -1403,6 +1470,34 @@ const Call = {
   closePip() { try { this.pipWin?.close(); } catch {} this.pipWin = null; },
 };
 setInterval(() => Call.tick(), 110);
+setInterval(() => Call.measure(), 2000);
+
+/** Signal bars + reconnecting badges on tiles, without re-rendering video. */
+function paintQuality() {
+  const docs = [document, Call.pipWin?.document].filter(Boolean);
+  for (const d of docs) $$('.tile[data-cid]', d).forEach((el) => {
+    const cid = el.dataset.cid;
+    const p = Call.peers.get(cid);
+    let badge = el.querySelector('.q-badge');
+    if (!badge) { badge = document.createElement('span'); badge.className = 'q-badge'; el.appendChild(badge); }
+    if (cid === S.cid || !p) { badge.className = 'q-badge'; badge.innerHTML = ''; return; }
+    if (p.state === 'connecting' || p.state === 'new') { badge.className = 'q-badge show warn'; badge.textContent = 'Connecting…'; return; }
+    if (p.state === 'disconnected') { badge.className = 'q-badge show warn'; badge.textContent = 'Reconnecting…'; return; }
+    if (p.state === 'failed') { badge.className = 'q-badge show bad'; badge.textContent = Call.turn ? 'Reconnecting…' : 'Can’t connect'; return; }
+    const q = p.q; if (!q) { badge.className = 'q-badge'; badge.innerHTML = ''; return; }
+    badge.className = `q-badge show bars l${q.level}`;
+    badge.title = `${q.ms != null ? q.ms + ' ms' : ''}${q.loss ? ` · ${(q.loss * 100).toFixed(1)}% loss` : ''} · ${q.relay ? 'via relay' : 'direct'}`;
+    badge.innerHTML = '<i></i><i></i><i></i>';
+  });
+  const top = $('#cvNet');
+  if (top) {
+    const ps = [...Call.peers.values()];
+    const bad = ps.filter((p) => p.state === 'failed' || p.state === 'disconnected').length;
+    const relay = ps.some((p) => p.q?.relay);
+    top.textContent = !ps.length ? 'Waiting for others' : bad ? `${bad} reconnecting` : relay ? 'Connected · relay' : 'Connected · direct';
+    top.className = 'cv-net ' + (bad ? 'warn' : 'ok');
+  }
+}
 window.addEventListener('beforeunload', () => { if (Call.channelId) send({ t: 'call.leave' }); });
 
 function refreshCall() { renderInspector(); renderCallView(); renderCallPill(); renderHeader(); renderPip(); }
@@ -1424,14 +1519,14 @@ function renderCallView() {
   if (Call.focus && !tiles.some((t) => t.key === Call.focus && t.stream)) Call.focus = null;
   const focusKey = Call.focus || screens[0]?.key || null;
   const sig = JSON.stringify([tiles.map((t) => [t.key, !!t.stream, t.muted]), focusKey, Call.muted, Call.deaf, !!Call.cam, Call.sharing, !!Call.pipWin]);
-  if (sig === callSig) return Call.paintSpeaking();
+  if (sig === callSig) { Call.paintSpeaking(); return paintQuality(); }
   callSig = sig;
   const c = channel(Call.channelId);
   const focus = focusKey && tiles.find((t) => t.key === focusKey);
   const rest = focus ? tiles.filter((t) => t !== focus) : tiles;
   const n = rest.length;
   el.innerHTML = `
-    <div class="cv-top"><span class="live-dot"></span><b>${c?.dm ? esc(c.name) : '#' + esc(c?.name || '')}</b><span class="cv-time" id="cvTime">${clock((Date.now() - Call.startedAt) / 1000)}</span><span class="cv-n">${tiles.filter((t) => t.kind === 'person').length} in call</span></div>
+    <div class="cv-top"><span class="live-dot"></span><b>${c?.dm ? esc(c.name) : '#' + esc(c?.name || '')}</b><span class="cv-time" id="cvTime">${clock((Date.now() - Call.startedAt) / 1000)}</span><span class="cv-net" id="cvNet"></span><span class="cv-n">${tiles.filter((t) => t.kind === 'person').length} in call</span></div>
     <div class="cv-stage ${focus ? 'focused' : `grid g${Math.min(n, 9)}`}">
       ${focus ? `<div class="cv-focus">${tileHTML(focus, true)}</div><div class="cv-strip">${rest.map((t) => tileHTML(t)).join('')}</div>` : rest.map((t) => tileHTML(t)).join('')}
     </div>
@@ -1454,6 +1549,7 @@ function renderCallView() {
   };
   el.ondblclick = (e) => { const v = e.target.closest('.tile video'); if (v) (v.requestFullscreen?.() || v.webkitEnterFullscreen?.()); };
   Call.paintSpeaking();
+  paintQuality();
 }
 setInterval(() => { const t = $('#cvTime'); if (t && Call.channelId) t.textContent = clock((Date.now() - Call.startedAt) / 1000); }, 1000);
 

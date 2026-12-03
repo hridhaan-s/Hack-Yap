@@ -110,6 +110,38 @@ function pushTo(userId, payload) {
   }
 }
 
+// ---- ICE servers for calls: STUN always; TURN relay when configured (needed across most home/mobile networks)
+//   TURN_URLS=turn:host:3478,turns:host:5349  + TURN_SECRET (coturn use-auth-secret)  or  TURN_USERNAME/TURN_PASSWORD
+//   CF_TURN_KEY_ID + CF_TURN_API_TOKEN (Cloudflare Realtime TURN, free tier)
+let cfIce = { at: 0, servers: null };
+async function iceServers(userId) {
+  const list = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
+  const urls = String(process.env.TURN_URLS || '').split(',').map((x) => x.trim()).filter(Boolean);
+  if (urls.length) {
+    if (process.env.TURN_SECRET) {
+      const username = `${Math.floor(Date.now() / 1000) + 12 * 3600}:${userId}`;
+      list.push({ urls, username, credential: crypto.createHmac('sha1', process.env.TURN_SECRET).update(username).digest('base64') });
+    } else if (process.env.TURN_USERNAME) list.push({ urls, username: process.env.TURN_USERNAME, credential: process.env.TURN_PASSWORD || '' });
+    else list.push({ urls });
+  }
+  if (process.env.CF_TURN_KEY_ID && process.env.CF_TURN_API_TOKEN) {
+    if (!cfIce.servers || Date.now() - cfIce.at > 6 * 3600e3) {
+      try {
+        const base = `https://rtc.live.cloudflare.com/v1/turn/keys/${encodeURIComponent(process.env.CF_TURN_KEY_ID)}/credentials`;
+        const opts = { method: 'POST', headers: { Authorization: `Bearer ${process.env.CF_TURN_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }), signal: AbortSignal.timeout(6000) };
+        let r = await fetch(`${base}/generate-ice-servers`, opts);
+        if (r.status === 404) r = await fetch(`${base}/generate`, opts);
+        const j = await r.json();
+        const got = Array.isArray(j.iceServers) ? j.iceServers : j.iceServers ? [j.iceServers] : null;
+        if (got) cfIce = { at: Date.now(), servers: got };
+      } catch (e) { console.warn('[ice] Cloudflare TURN:', e.message); }
+    }
+    if (cfIce.servers) list.push(...cfIce.servers);
+  }
+  return list;
+}
+const hasTurn = () => !!(process.env.TURN_URLS || (process.env.CF_TURN_KEY_ID && process.env.CF_TURN_API_TOKEN));
+
 // DM channels need a team row to satisfy the channels.team_id foreign key; this hidden one never has members.
 const DM_TEAM = (() => {
   const t = db.prepare(`SELECT id FROM teams WHERE invite_code = '__dm__'`).get();
@@ -427,6 +459,8 @@ const server = http.createServer(async (req, res) => {
 
     // ---- uploads (attachments, pasted screenshots, profile pictures)
     if (p === '/api/upload' && req.method === 'POST') return handleUpload(req, res, me);
+
+    if (p === '/api/ice' && req.method === 'GET') return send(res, 200, { iceServers: await iceServers(me.id), turn: hasTurn() });
 
     // ---- push subscriptions
     if (p === '/api/push/key') return send(res, 200, { key: VAPID.publicKey });

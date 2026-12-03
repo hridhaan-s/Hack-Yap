@@ -19,6 +19,12 @@ services:
       - GITHUB_CLIENT_ID=${GITHUB_CLIENT_ID:-}
       - GITHUB_CLIENT_SECRET=${GITHUB_CLIENT_SECRET:-}
       - GITHUB_TOKEN=${GITHUB_TOKEN:-}
+      - TURN_URLS=${TURN_URLS:-}
+      - TURN_SECRET=${TURN_SECRET:-}
+      - TURN_USERNAME=${TURN_USERNAME:-}
+      - TURN_PASSWORD=${TURN_PASSWORD:-}
+      - CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-}
+      - CF_TURN_API_TOKEN=${CF_TURN_API_TOKEN:-}
     volumes:
       - ./data:/data
     ports:
@@ -46,6 +52,21 @@ services:
       - caddy_config:/config
     depends_on: [frequency]
     profiles: ["domain"]
+
+  # Optional self-hosted TURN relay for calls (needs router ports open, see DEPLOY.md):
+  #   docker compose --profile turn up -d
+  turn:
+    image: coturn/coturn:4.6
+    restart: unless-stopped
+    network_mode: host
+    command: >-
+      -n --log-file=stdout --no-cli --fingerprint --lt-cred-mech
+      --use-auth-secret --static-auth-secret=${TURN_SECRET:-change-me}
+      --realm=hackyap --listening-port=3478
+      --min-port=49160 --max-port=49250
+      --external-ip=${TURN_EXTERNAL_IP:-}
+      --no-multicast-peers --denied-peer-ip=10.0.0.0-10.255.255.255 --denied-peer-ip=192.168.0.0-192.168.255.255 --denied-peer-ip=172.16.0.0-172.31.255.255
+    profiles: ["turn"]
 
 volumes:
   caddy_data:
