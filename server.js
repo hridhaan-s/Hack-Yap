@@ -7,6 +7,7 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const { DatabaseSync } = require('node:sqlite');
 const { WebSocketServer } = require('ws');
+const webpush = require('web-push');
 
 const PORT = Number(process.env.PORT || 4100);
 const PUBLIC = path.join(__dirname, 'public');
@@ -81,6 +82,28 @@ CREATE TABLE IF NOT EXISTS notifications (
   channel_id INTEGER, message_id INTEGER, body TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, read_at INTEGER);
 CREATE INDEX IF NOT EXISTS notifications_by_user ON notifications(user_id, id);
 `);
+
+// ---- web push (phone/desktop notifications while the app is closed)
+db.exec(`CREATE TABLE IF NOT EXISTS push_subs (
+  endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  p256dh TEXT NOT NULL, auth TEXT NOT NULL, created_at INTEGER NOT NULL);`);
+const VAPID = (() => {
+  const f = path.join(DATA_DIR, 'vapid.json');
+  try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch {}
+  const k = webpush.generateVAPIDKeys();
+  fs.writeFileSync(f, JSON.stringify(k), { mode: 0o600 });
+  return k;
+})();
+webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:noreply@hackyap.app', VAPID.publicKey, VAPID.privateKey);
+/** Push to a user's devices, but only when they have no open Hack Yap tab (open tabs notify themselves). */
+function pushTo(userId, payload) {
+  for (const c of conns.values()) if (c.user.id === userId) return;
+  const subs = db.prepare('SELECT * FROM push_subs WHERE user_id = ?').all(userId);
+  for (const sub of subs) {
+    webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify(payload), { TTL: 3600, urgency: payload.urgent ? 'high' : 'normal' })
+      .catch((e) => { if (e.statusCode === 404 || e.statusCode === 410) db.prepare('DELETE FROM push_subs WHERE endpoint = ?').run(sub.endpoint); });
+  }
+}
 
 // DM channels need a team row to satisfy the channels.team_id foreign key; this hidden one never has members.
 const DM_TEAM = (() => {
@@ -181,6 +204,12 @@ function notifyUser(userId, kind, { actorId = null, channelId = null, messageId 
     .run(userId, kind, actorId, channelId, messageId, String(body).slice(0, 300), now());
   const n = notifShape(q('SELECT * FROM notifications WHERE id = ?').get(Number(r.lastInsertRowid)));
   for (const c of conns.values()) if (c.user.id === userId) emit(c.ws, { t: 'notif', n });
+  const who = n.actor?.name || 'Someone';
+  const title = kind === 'ping' ? `${who} pinged you 👋` : kind === 'mention' ? `${who} mentioned you${n.channelName ? ` in #${n.channelName}` : ''}`
+    : kind === 'reaction' ? `${who} reacted ${n.body.split(' ')[0]}` : who;
+  const text = kind === 'reaction' ? n.body.split(' ').slice(1).join(' ') : n.body;
+  pushTo(userId, { title, body: text || (kind === 'ping' ? 'Tap to reply' : ''), tag: `n${n.id}`, icon: n.actor?.avatar || '/icons/icon-192.png',
+    url: n.channelId ? `/app?open=${n.channelId}&msg=${n.messageId || ''}` : n.actor ? `/app?dm=${n.actor.id}` : '/app', urgent: kind === 'ping' });
 }
 /** Who can see a channel (user ids). */
 function audience(channelId) {
@@ -268,7 +297,7 @@ const shapeMessage = (r, reactions = {}) => {
 // ---------------------------------------------------------------- HTTP
 
 const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.ico': 'image/x-icon', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
 
 function send(res, status, body, headers = {}) {
   const isObj = typeof body === 'object' && !Buffer.isBuffer(body);
@@ -379,6 +408,29 @@ const server = http.createServer(async (req, res) => {
 
     // ---- uploads (attachments, pasted screenshots, profile pictures)
     if (p === '/api/upload' && req.method === 'POST') return handleUpload(req, res, me);
+
+    // ---- push subscriptions
+    if (p === '/api/push/key') return send(res, 200, { key: VAPID.publicKey });
+    if (p === '/api/push/subscribe' && req.method === 'POST') {
+      const sub = (await readJson(req)).subscription || {};
+      if (!/^https:\/\//.test(sub.endpoint || '') || !sub.keys?.p256dh || !sub.keys?.auth) return send(res, 400, { error: 'Bad subscription.' });
+      q('INSERT OR REPLACE INTO push_subs (endpoint, user_id, p256dh, auth, created_at) VALUES (?, ?, ?, ?, ?)')
+        .run(String(sub.endpoint).slice(0, 1000), me.id, String(sub.keys.p256dh).slice(0, 200), String(sub.keys.auth).slice(0, 100), now());
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/push/unsubscribe' && req.method === 'POST') {
+      q('DELETE FROM push_subs WHERE endpoint = ? AND user_id = ?').run(String((await readJson(req)).endpoint || ''), me.id);
+      return send(res, 200, { ok: true });
+    }
+    if (p === '/api/push/test' && req.method === 'POST') {
+      const subs = q('SELECT * FROM push_subs WHERE user_id = ?').all(me.id);
+      let sent = 0;
+      for (const sub of subs) {
+        try { await webpush.sendNotification({ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } }, JSON.stringify({ title: 'Hack Yap 🔔', body: 'Notifications are working.', url: '/app', tag: 'test' })); sent++; }
+        catch (e) { if (e.statusCode === 404 || e.statusCode === 410) q('DELETE FROM push_subs WHERE endpoint = ?').run(sub.endpoint); }
+      }
+      return send(res, 200, { sent });
+    }
 
     // ---- notifications
     if (p === '/api/notifications' && req.method === 'GET') {
@@ -671,7 +723,11 @@ function handle(cid, m) {
       const r = q('INSERT INTO messages (channel_id, user_id, body, kind, files, created_at) VALUES (?, ?, ?, ?, ?, ?)')
         .run(a.channelId, me.id, body, 'text', files.length ? JSON.stringify(files) : '', now());
       const msg = shapeMessage(q('SELECT * FROM messages WHERE id = ?').get(Number(r.lastInsertRowid)));
-      if (a.dm) q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
+      if (a.dm) {
+        q('UPDATE dm_members SET last_read = ? WHERE channel_id = ? AND user_id = ?').run(now(), a.channelId, me.id);
+        for (const u of dmMembers(a.channelId)) if (u !== me.id) pushTo(u, { title: me.name, body: body || '📎 Attachment', tag: `dm${a.channelId}`,
+          icon: me.avatar_url || '/icons/icon-192.png', url: `/app?open=${a.channelId}`, renotify: true });
+      }
       broadcastChannel(a.channelId, { t: 'msg', message: msg, nonce: m.nonce, teamId: a.teamId, dm: a.dm });
       notifyMentions(q('SELECT * FROM messages WHERE id = ?').get(msg.id), me);
       return;

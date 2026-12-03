@@ -6,3 +6,4 @@ cache/
 *.db-wal
 .env
 bin/
+vapid.json

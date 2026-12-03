@@ -1313,6 +1313,8 @@ function openPalette() {
     { label: 'Edit profile', icon: 'user', run: sheetProfile },
     { label: 'Share a GitHub repo', icon: 'github', run: sheetRepos },
     { label: 'New direct message', icon: 'chat', run: sheetNewDM },
+    { label: 'Notification settings', icon: 'bell', run: () => Push.sheet() },
+    { label: 'Install Hack Yap as an app', icon: 'download', run: () => Push.install() },
     { label: 'Sign out', icon: 'logout', run: signOut },
   ];
   const draw = () => {
@@ -1538,7 +1540,8 @@ function meMenu(anchor) {
     <div class="mi" data-a="profile">${icon('user', 16)} Edit profile</div>
     <div class="mi" data-a="view">${icon('link', 16)} View my page · /${esc(S.me.handle)}</div>
     <div class="mi" data-a="status">${icon('status', 16)} Set status</div>
-    <div class="mi" data-a="notif">${icon('chat', 16)} Desktop notifications${'Notification' in window && Notification.permission === 'granted' ? ' · on' : ''}</div><hr>
+    <div class="mi" data-a="notif">${icon('bell', 16)} Notifications${Push.on ? ' · on' : ''}</div>
+    <div class="mi" data-a="install">${icon('download', 16)} Install app</div><hr>
     <div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -1546,7 +1549,8 @@ function meMenu(anchor) {
     if (a === 'status') sheetStatus();
     if (a === 'profile') sheetProfile();
     if (a === 'view') window.open(`/${S.me.handle}`, '_blank');
-    if (a === 'notif') { if (!('Notification' in window)) toast('Not supported in this browser'); else Notification.requestPermission().then((p) => toast(p === 'granted' ? 'Notifications on for DMs and mentions' : 'Notifications are blocked in your browser settings')); }
+    if (a === 'notif') Push.sheet();
+    if (a === 'install') Push.install();
     if (a === 'out') signOut();
   };
 }
@@ -1579,12 +1583,14 @@ async function signOut() {
   connect();
   loadDMs();
   Social.init();
+  Push.init();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);
   const qs = new URLSearchParams(location.search);
   if (qs.get('edit') === 'profile') sheetProfile();
   if (qs.get('tune')) { FM.tune(qs.get('tune')); FM.show(); }
+  if (qs.get('open') || qs.get('dm')) openFromUrl(location.href);
   if (qs.get('gh') === 'linked') toast('GitHub linked ✓');
   if (qs.get('gh') === 'taken') toast('That GitHub account is linked to someone else');
   if (qs.toString()) history.replaceState(null, '', '/app');

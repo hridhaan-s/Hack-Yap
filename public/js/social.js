@@ -343,3 +343,113 @@ const Social = {
     show();
   },
 };
+
+// ====================================================================== push notifications + install
+const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent);
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function urlB64(s) {
+  const pad = '='.repeat((4 - (s.length % 4)) % 4);
+  const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from([...raw].map((c) => c.charCodeAt(0)));
+}
+const Push = {
+  reg: null, installEvt: null, on: false,
+  supported() { return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window; },
+  async init() {
+    window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); this.installEvt = e; });
+    if (!('serviceWorker' in navigator)) return;
+    try { this.reg = await navigator.serviceWorker.register('/sw.js'); } catch (e) { console.warn('sw', e); return; }
+    navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.t === 'open') openFromUrl(e.data.url); });
+    if (!this.supported()) return;
+    const sub = await this.reg.pushManager.getSubscription().catch(() => null);
+    this.on = !!sub && Notification.permission === 'granted';
+    if (this.on) this.subscribe(true); // keep the server's copy fresh
+    else if (Notification.permission !== 'denied' && !store.get('pushAsked')) setTimeout(() => this.nudge(), 5000);
+  },
+  async subscribe(silent) {
+    if (!this.supported() || !this.reg) {
+      if (!silent) toast(isIOS && !isStandalone() ? 'On iPhone: tap Share → Add to Home Screen, then open Hack Yap from there' : 'This browser can’t do push notifications');
+      return false;
+    }
+    const perm = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
+    if (perm !== 'granted') { if (!silent) toast('Notifications are blocked. Allow them in your browser’s site settings.'); return false; }
+    try {
+      const { key } = await api('/api/push/key');
+      let sub = await this.reg.pushManager.getSubscription();
+      if (!sub) sub = await this.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) });
+      await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
+      this.on = true;
+      if (!silent) toast('Notifications on 🔔');
+      return true;
+    } catch (e) { if (!silent) toast('Couldn’t turn on notifications'); console.warn(e); return false; }
+  },
+  async off() {
+    const sub = await this.reg?.pushManager.getSubscription();
+    if (sub) { await api('/api/push/unsubscribe', { method: 'POST', body: { endpoint: sub.endpoint } }).catch(() => {}); await sub.unsubscribe().catch(() => {}); }
+    this.on = false; toast('Push notifications off');
+  },
+  async test() {
+    const r = await api('/api/push/test', { method: 'POST', body: {} }).catch(() => ({ sent: 0 }));
+    toast(r.sent ? 'Test sent: check your notifications' : 'Turn notifications on first');
+  },
+  async install() {
+    if (this.installEvt) { this.installEvt.prompt(); const r = await this.installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('Installed 🎉'); this.installEvt = null; return; }
+    if (isStandalone()) return toast('Already installed');
+    toast(isIOS ? 'Tap Share → Add to Home Screen' : 'Use your browser menu → Install Hack Yap');
+  },
+  nudge() {
+    if (this.on || $('.push-nudge')) return;
+    const el = document.createElement('div');
+    el.className = 'push-nudge';
+    el.innerHTML = `<span class="pn-ic">${icon('bell', 20)}</span><div><b>Don’t miss pings</b><span>Get DMs, mentions and pings even when Hack Yap is closed.</span></div>
+      <button class="btn btn-primary" data-a="on">Turn on</button><button class="icon-btn" data-a="later" title="Not now">${icon('x', 15)}</button>`;
+    document.body.appendChild(el);
+    requestAnimationFrame(() => el.classList.add('show'));
+    const close = () => { store.set('pushAsked', true); el.classList.remove('show'); setTimeout(() => el.remove(), 300); };
+    el.onclick = async (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      if (a === 'on') await this.subscribe();
+      close();
+    };
+  },
+  sheet() {
+    const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+    sheet(`<h3>Notifications</h3><p class="sub">DMs, @mentions, pings and reactions, even when Hack Yap is closed.</p>
+      <div class="pn-rows">
+        <div class="pn-row"><div><b>Push notifications</b><span>${this.on ? 'On for this device' : perm === 'denied' ? 'Blocked in browser settings' : 'Off'}</span></div>
+          ${this.on ? `<button class="btn btn-secondary" data-a="off">Turn off</button>` : `<button class="btn btn-primary" data-a="on">Turn on</button>`}</div>
+        <div class="pn-row"><div><b>Sounds</b><span>Chime for pings and mentions while the app is open</span></div><button class="btn btn-secondary" data-a="sound">${Social.muted ? 'Unmute' : 'Mute'}</button></div>
+        ${this.on ? `<div class="pn-row"><div><b>Test it</b><span>Sends a notification to this device</span></div><button class="btn btn-secondary" data-a="test">Send test</button></div>` : ''}
+        <div class="pn-row"><div><b>Install the app</b><span>${isStandalone() ? 'Installed' : isIOS ? 'iPhone needs this for notifications: Share → Add to Home Screen' : 'Own window, dock icon, opens faster'}</span></div>${isStandalone() ? '' : `<button class="btn btn-secondary" data-a="install">Install</button>`}</div>
+      </div>
+      <div class="row"><button type="button" class="btn btn-secondary" data-close>Done</button></div>`, (el) => {
+      el.onclick = async (e) => {
+        const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+        if (a === 'on') await this.subscribe();
+        if (a === 'off') await this.off();
+        if (a === 'test') return this.test();
+        if (a === 'sound') Social.toggleMute();
+        if (a === 'install') return this.install();
+        closeScrim(); this.sheet();
+      };
+    });
+  },
+};
+
+/** Open the chat a notification points at: /app?open=<channelId>&msg=<messageId> or /app?dm=<userId>. */
+async function openFromUrl(url) {
+  const u = new URL(url, location.origin), q = u.searchParams;
+  if (q.get('dm')) return openDM(Number(q.get('dm')));
+  const ch = Number(q.get('open')); if (!ch) return;
+  let teamId = null;
+  if (!S.dms.some((d) => d.id === ch) && !S.channels.some((c) => c.id === ch)) {
+    await loadDMs();
+    if (!S.dms.some((d) => d.id === ch)) {
+      for (const t of S.teams) {
+        const r = await api(`/api/teams/${t.id}`).catch(() => null);
+        if (r && r.channels.some((c) => c.id === ch)) { teamId = t.id; break; }
+      }
+    }
+  }
+  Social.jump({ read: true, channelId: ch, messageId: Number(q.get('msg')) || null, teamId, dm: S.dms.some((d) => d.id === ch) });
+}

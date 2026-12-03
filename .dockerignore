@@ -6,3 +6,4 @@ data
 .env
 bin
 cache
+vapid.json
