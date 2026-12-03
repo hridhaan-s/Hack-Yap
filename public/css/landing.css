@@ -290,3 +290,11 @@
   .lp .card, .lp .card:hover { transition: none; transform: none; }
   .lp .hero-stage canvas, .lp .hero-fallback { transition: none; }
 }
+
+.lp .foot-made a { color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line-2); }
+.lp .foot-made a:hover { border-color: var(--ink); }
+.lp .foot-hc { margin-top: 40px; }
+.lp .hc-link { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 16px; border: 1px solid var(--line); color: var(--mute); text-decoration: none; font-size: 14px; line-height: 1.45; transition: border-color .2s, background .2s; }
+.lp .hc-link:hover { border-color: #ec3750; background: rgba(236,55,80,.06); color: var(--ink); }
+.lp .hc-link img { flex: none; border-radius: 10px; }
+.lp .hc-link b { color: #ec3750; font-weight: 700; }
