@@ -25,6 +25,11 @@ services:
       - TURN_PASSWORD=${TURN_PASSWORD:-}
       - CF_TURN_KEY_ID=${CF_TURN_KEY_ID:-}
       - CF_TURN_API_TOKEN=${CF_TURN_API_TOKEN:-}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID:-}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET:-}
+      - RESEND_API_KEY=${RESEND_API_KEY:-}
+      - MAIL_FROM=${MAIL_FROM:-}
+      - COOKIE_SECURE=${COOKIE_SECURE:-}
     volumes:
       - ./data:/data
     ports:
