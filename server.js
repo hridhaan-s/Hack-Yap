@@ -430,18 +430,20 @@ function serveFile(res, file) {
   });
 }
 
-const PAGES = { '/': 'index.html', '/signup': 'signup.html', '/login': 'signup.html', '/app': 'app.html' };
+const PAGES = { '/': 'index.html', '/signup': 'signup.html', '/login': 'signup.html', '/forgot': 'signup.html', '/reset': 'signup.html', '/app': 'app.html' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const p = url.pathname;
 
+  // accounts, sign-in providers, verification + reset (auth.js)
+  try { if (await auth.route(req, res, url)) return; }
+  catch (e) { console.error('auth error', e); return send(res, 500, { error: 'Something went wrong.' }); }
+
   if (!p.startsWith('/api/')) {
     if (PAGES[p]) return serveFile(res, path.join(PUBLIC, PAGES[p]));
     if (p.startsWith('/join/')) return serveFile(res, path.join(PUBLIC, 'signup.html'));
     if (p.startsWith('/files/')) return serveUpload(req, res, p);
-    if (p === '/auth/github') return githubStart(req, res, url);
-    if (p === '/auth/github/callback') return githubCallback(req, res, url);
     const ph = p.match(/^\/@?([a-z0-9_]{2,20})\/?$/i);
     if (ph && !RESERVED.has(ph[1].toLowerCase()) && q('SELECT 1 FROM users WHERE handle = ?').get(ph[1].toLowerCase()))
       return serveFile(res, path.join(PUBLIC, 'profile.html'));
@@ -452,37 +454,10 @@ const server = http.createServer(async (req, res) => {
 
   try {
     // ---- auth
-    if (p === '/api/signup' && req.method === 'POST') {
-      const b = await readJson(req);
-      const email = String(b.email || '').trim().toLowerCase();
-      const name = String(b.name || '').trim().slice(0, 40);
-      const handle = String(b.handle || '').trim().toLowerCase();
-      const pw = String(b.password || '');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return send(res, 400, { error: 'Enter a valid email.' });
-      if (!/^[a-z0-9_]{2,20}$/.test(handle)) return send(res, 400, { error: 'Handle: 2–20 letters, numbers or _.' });
-      if (RESERVED.has(handle)) return send(res, 409, { error: `@${handle} is reserved.` });
-      if (!name) return send(res, 400, { error: 'Add your name.' });
-      if (pw.length < 8) return send(res, 400, { error: 'Password needs at least 8 characters.' });
-      if (q('SELECT 1 FROM users WHERE email = ?').get(email)) return send(res, 409, { error: 'That email already has an account.' });
-      if (q('SELECT 1 FROM users WHERE handle = ?').get(handle)) return send(res, 409, { error: `@${handle} is taken.` });
-      const { salt, hash } = hashPassword(pw);
-      const color = COLORS.includes(b.color) ? b.color : COLORS[0];
-      const preset = AVATARS.includes(b.avatarPreset) ? `/avatars/${b.avatarPreset}.svg` : '';
-      const r = q('INSERT INTO users (email, handle, name, pass_hash, salt, color, avatar_url, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(email, handle, name, hash, salt, color, preset, now());
-      const token = newSession(Number(r.lastInsertRowid));
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(token) });
-    }
     if (p === '/api/handle' && req.method === 'GET') {
       const h = String(url.searchParams.get('h') || '').toLowerCase();
       const valid = /^[a-z0-9_]{2,20}$/.test(h);
       return send(res, 200, { valid, available: valid && !RESERVED.has(h) && !q('SELECT 1 FROM users WHERE handle = ?').get(h) });
-    }
-    if (p === '/api/login' && req.method === 'POST') {
-      const b = await readJson(req);
-      const u = q('SELECT * FROM users WHERE email = ? OR handle = ?').get(String(b.email || '').toLowerCase(), String(b.email || '').toLowerCase());
-      if (!u || !checkPassword(String(b.password || ''), u.salt, u.pass_hash)) return send(res, 401, { error: 'Wrong email or password.' });
-      return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(newSession(u.id)) });
     }
     if (p === '/api/logout' && req.method === 'POST') {
       const t = cookies(req).freq_session;
@@ -495,7 +470,6 @@ const server = http.createServer(async (req, res) => {
       return t ? send(res, 200, t) : send(res, 404, { error: 'Invalid invite.' });
     }
 
-    if (p === '/api/config') return send(res, 200, { github: github.oauthEnabled });
     let pm;
     if ((pm = p.match(/^\/api\/u\/([a-z0-9_]{2,20})$/i)) && req.method === 'GET') {
       const u = q(`SELECT id, handle, name, color, status, bio, location, website, github, avatar_url, banner, created_at FROM users WHERE handle = ?`).get(pm[1].toLowerCase());
@@ -711,7 +685,10 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/me' && req.method === 'DELETE') {
       const b = await readJson(req);
       const full = q('SELECT * FROM users WHERE id = ?').get(me.id);
-      if (!checkPassword(String(b.password || ''), full.salt, full.pass_hash)) return send(res, 401, { error: 'That password isn’t right.' });
+      // Accounts made with Google/GitHub have no password: they confirm by typing their handle instead.
+      if (full.has_password === 0 ? String(b.confirm || '').trim().toLowerCase().replace(/^@/, '') !== full.handle
+        : !checkPassword(String(b.password || '').slice(0, 200), full.salt, full.pass_hash))
+        return send(res, 400, { error: full.has_password === 0 ? 'Type your handle to confirm.' : 'That password isn’t right.' });
       for (const t of teamsFor(me.id)) {
         const owners = q(`SELECT COUNT(*) AS n FROM team_members WHERE team_id = ? AND role = 'owner'`).get(t.id).n;
         const others = q('SELECT COUNT(*) AS n FROM team_members WHERE team_id = ? AND user_id != ?').get(t.id, me.id).n;
@@ -729,6 +706,7 @@ const server = http.createServer(async (req, res) => {
         try { q('DELETE FROM user_profiles WHERE user_id = ?').run(me.id); } catch {}
         q(`UPDATE users SET name = 'Deleted user', handle = ?, email = ?, status = '', avatar_url = '', github = '', bio = '', location = '', website = '', github_id = NULL, banner = '', pass_hash = ?, salt = ? WHERE id = ?`)
           .run(`deleted-${me.id}`, `deleted-${me.id}@deleted.invalid`, pw.hash, pw.salt, me.id);
+        auth.forget(me.id); // unlink Google/GitHub, drop reset/verify links, stop emails
         db.exec('COMMIT');
       } catch (e) { db.exec('ROLLBACK'); console.error('account delete', e); return send(res, 500, { error: 'Couldn’t delete your account.' }); }
       for (const c of conns.values()) if (c.user.id === me.id) try { c.ws.close(); } catch {}
@@ -1394,42 +1372,7 @@ function originOf(req) {
   const proto = req.headers['x-forwarded-proto'] || (req.socket.encrypted ? 'https' : 'http');
   return `${proto}://${req.headers['x-forwarded-host'] || req.headers.host}`;
 }
-function githubStart(req, res, url) {
-  if (!github.oauthEnabled) { res.writeHead(302, { Location: '/login?gh=off' }); return res.end(); }
-  const mode = url.searchParams.get('mode') === 'link' ? 'link' : 'login';
-  const { url: to, state } = github.authorizeUrl(originOf(req), mode);
-  res.writeHead(302, { Location: to, 'Set-Cookie': `gh_state=${state}; HttpOnly; SameSite=Lax; Path=/auth; Max-Age=600` });
-  res.end();
-}
-async function githubCallback(req, res, url) {
-  const state = url.searchParams.get('state') || '';
-  const back = (to, cookie) => { res.writeHead(302, { Location: to, ...(cookie ? { 'Set-Cookie': cookie } : {}) }); res.end(); };
-  if (!github.oauthEnabled || !state || cookies(req).gh_state !== state) return back('/login?gh=failed');
-  let g;
-  try { g = await github.exchange(String(url.searchParams.get('code') || ''), originOf(req)); } catch { return back('/login?gh=failed'); }
-  const me = userFromReq(req);
-  const save = (id) => q('UPDATE users SET github = ?, github_id = ?, github_email = ?, avatar_url = CASE WHEN avatar_url = \'\' THEN ? ELSE avatar_url END WHERE id = ?')
-    .run(g.login, g.id, g.email || '', g.avatar, id);
-  if (state.endsWith('.link') && me) {
-    const taken = q('SELECT id FROM users WHERE github_id = ? AND id != ?').get(g.id, me.id);
-    if (taken) return back('/app?gh=taken');
-    save(me.id);
-    return back('/app?gh=linked');
-  }
-  let u = q('SELECT id FROM users WHERE github_id = ?').get(g.id) || (g.email && q('SELECT id FROM users WHERE email = ?').get(g.email));
-  if (!u) {
-    if (!g.email) return back('/signup?gh=noemail');
-    let handle = g.login.toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 20);
-    if (handle.length < 2) handle = `gh_${g.id}`.slice(0, 20);
-    for (let i = 2; RESERVED.has(handle) || q('SELECT 1 FROM users WHERE handle = ?').get(handle); i++) handle = `${handle.slice(0, 17)}${i}`;
-    const { salt, hash } = hashPassword(crypto.randomBytes(24).toString('hex'));
-    const r = q('INSERT INTO users (email, handle, name, pass_hash, salt, color, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .run(g.email, handle, g.name.slice(0, 40), hash, salt, COLORS[Math.floor(Math.random() * COLORS.length)], now());
-    u = { id: Number(r.lastInsertRowid) };
-  }
-  save(u.id);
-  return back(teamsFor(u.id).length ? '/app' : '/signup', sessionCookie(newSession(u.id)));
-}
+const auth = require('./auth')({ db, q, now, hashPassword, checkPassword, newSession, sessionCookie, cookies, userFromReq, originOf, RESERVED, COLORS, AVATARS, teamsFor, github, send, readJson });
 
 const search = require('./search')(moduleApi());
 const meets = require('./meets')(moduleApi());

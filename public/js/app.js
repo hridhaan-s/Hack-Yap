@@ -1965,6 +1965,7 @@ function meMenu(anchor) {
   const m = popMenu(anchor, `
     <div class="who">${avatar(S.me)}<div><b>${esc(S.me.name)}</b><small>@${esc(S.me.handle)}${S.me.status ? ' · ' + esc(S.me.status) : ''}</small></div></div><hr>
     <div class="mi" data-a="profile">${icon('user', 16)} Edit profile</div>
+    <div class="mi" data-a="account">${icon('lock', 16)} Sign-in &amp; security</div>
     <div class="mi" data-a="view">${icon('link', 16)} View my page · /${esc(S.me.handle)}</div>
     <div class="mi" data-a="status">${icon('status', 16)} Set status</div>
     <div class="mi" data-a="notif">${icon('bell', 16)} Notifications${Push.on ? ' · on' : ''}</div>
@@ -1976,6 +1977,7 @@ function meMenu(anchor) {
     m.remove();
     if (a === 'status') sheetStatus();
     if (a === 'profile') People.open(S.me.id, { edit: true });
+    if (a === 'account') Account.open();
     if (a === 'view') window.open(`/${S.me.handle}`, '_blank');
     if (a === 'notif') Push.sheet();
     if (a === 'install') Push.install();
@@ -1995,14 +1997,17 @@ function teamMenu(anchor) {
     ({ settings: () => Spaces.teamSettings(), invite: sheetInvite, channel: sheetNewChannel, team: () => sheetTeam() })[a]();
   };
 }
-function sheetDeleteAccount() {
+async function sheetDeleteAccount() {
+  const acct = await api('/api/auth/account').catch(() => ({ hasPassword: true }));
+  const noPw = acct.hasPassword === false;
   sheet(`<h3>${icon('trash', 18)} Delete your account</h3>
     <p class="sub">Your profile, statuses, saved items and sessions are removed for good. Your messages stay in their channels as “Deleted user”, like Slack. Workspaces where you’re the only member are deleted too.</p>
-    <form id="f"><div class="field"><label>Password</label><input class="input" type="password" id="pw" autocomplete="current-password"></div>
+    <form id="f"><div class="field">${noPw ? `<label>Type <b>@${esc(acct.handle)}</b> to confirm</label><input class="input" id="pw" autocomplete="off" spellcheck="false">`
+      : '<label>Password</label><input class="input" type="password" id="pw" autocomplete="current-password">'}</div>
     <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-danger">Delete forever</button></div></form>`, (el) => {
     $('#f', el).onsubmit = async (e) => {
       e.preventDefault();
-      try { await api('/api/me', { method: 'DELETE', body: { password: $('#pw', el).value } }); location.href = '/'; }
+      try { await api('/api/me', { method: 'DELETE', body: noPw ? { confirm: $('#pw', el).value } : { password: $('#pw', el).value } }); location.href = '/'; }
       catch (x) { $('#err', el).textContent = x.message; }
     };
   });
@@ -2043,5 +2048,6 @@ async function signOut() {
   if (qs.get('open') || qs.get('dm')) openFromUrl(location.href);
   if (qs.get('gh') === 'linked') toast('GitHub linked');
   if (qs.get('gh') === 'taken') toast('That GitHub account is linked to someone else');
+  window.Account?.boot(qs);
   if (qs.toString()) history.replaceState(null, '', '/app');
 })();

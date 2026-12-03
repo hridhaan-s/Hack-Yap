@@ -55,8 +55,8 @@ module.exports = function createGitHub({ now }) {
   }
 
   // ---------------- OAuth (web flow)
-  function authorizeUrl(origin, mode) {
-    const state = crypto.randomBytes(16).toString('hex') + '.' + mode;
+  function authorizeUrl(origin, mode, givenState) {
+    const state = givenState || crypto.randomBytes(16).toString('hex') + '.' + mode;
     const u = new URL('https://github.com/login/oauth/authorize');
     u.search = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: `${origin}/auth/github/callback`, scope: 'read:user user:email', state, allow_signup: 'true' });
     return { url: u.toString(), state };

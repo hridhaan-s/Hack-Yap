@@ -548,3 +548,15 @@ a.member { color: var(--label-2); text-decoration: none !important; }
 .char-grid button:hover { transform: scale(1.07); }
 .char-grid button.on { box-shadow: 0 0 0 2px #0e0e10, 0 0 0 4px #fff; }
 .avatar { background-color: #1c1c1e; }
+
+/* Sign-in & security sheet (account.js) */
+.acct { display: grid; gap: 2px; margin: 14px 0 8px; }
+.acct-row { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid var(--separator); }
+.acct-row:last-child { border-bottom: 0; }
+.acct-ic { width: 34px; height: 34px; border-radius: 10px; background: var(--fill); display: grid; place-items: center; flex: none; }
+.acct-txt { flex: 1; min-width: 0; }
+.acct-txt b { display: block; font-size: 14px; font-weight: 600; }
+.acct-txt small { display: block; color: var(--label-2); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.acct-ok { color: var(--green); } .acct-warn { color: var(--orange); }
+.acct-act .btn { white-space: nowrap; }
+.acct-pw { display: grid; gap: 10px; margin: 6px 0 4px; padding: 12px; border-radius: 12px; background: var(--fill); }
