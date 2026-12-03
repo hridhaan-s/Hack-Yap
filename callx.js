@@ -71,7 +71,7 @@ module.exports = function createCallX(api) {
       r.timer = setTimeout(() => endRing(r, 'missed'), RING_MS);
       rings.set(key, r);
       toUser(target, { t: 'callx.incoming', channelId: info.id, ringId: r.ringId, from, dm, channelName, teamId: dm ? null : row.team_id, teamName: dm ? '' : row.team || '', expiresIn: RING_MS });
-      pushTo(target, { title: `📞 ${me.name} is calling`, body: dm ? 'Tap to answer' : `in #${row.name}`, url: `/app?open=${info.id}&answer=1`,
+      pushTo(target, { title: `${me.name} is calling`, body: dm ? 'Tap to answer' : `in #${row.name}`, url: `/app?open=${info.id}&answer=1`,
         urgent: true, renotify: true, tag: 'ring' + info.id, icon: me.avatar_url || '/icons/icon-192.png' });
       out.push({ user: publicUser(u), status: 'ringing', ringId: r.ringId });
     }

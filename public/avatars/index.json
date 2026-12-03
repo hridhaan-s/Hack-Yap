@@ -1,0 +1,50 @@
+[
+ {
+  "key": "beanie",
+  "label": "Beanie"
+ },
+ {
+  "key": "cowboy",
+  "label": "Cowboy"
+ },
+ {
+  "key": "bucket",
+  "label": "Bucket hat"
+ },
+ {
+  "key": "cap",
+  "label": "Cap"
+ },
+ {
+  "key": "wizard",
+  "label": "Wizard"
+ },
+ {
+  "key": "bow",
+  "label": "Bow"
+ },
+ {
+  "key": "headphones",
+  "label": "Headphones"
+ },
+ {
+  "key": "crown",
+  "label": "Crown"
+ },
+ {
+  "key": "party",
+  "label": "Party hat"
+ },
+ {
+  "key": "propeller",
+  "label": "Propeller"
+ },
+ {
+  "key": "astro",
+  "label": "Astronaut"
+ },
+ {
+  "key": "beret",
+  "label": "Beret"
+ }
+]

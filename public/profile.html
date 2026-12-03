@@ -126,7 +126,7 @@ const I = {
       <svg class="waves" viewBox="0 0 900 180" preserveAspectRatio="none"><g fill="none" stroke="#fff" stroke-width="1.2">${Array.from({ length: 9 }, (_, i) => `<path d="M0 ${30 + i * 16} C 150 ${10 + i * 16}, 300 ${50 + i * 16}, 450 ${30 + i * 16} S 750 ${10 + i * 16}, 900 ${30 + i * 16}" opacity="${0.2 + i * 0.07}"/>`).join('')}</g></svg>
     </div>
     <div class="head">
-      <div class="pfp" style="--c:${esc(u.color)};${u.avatar ? `background-image:url('${esc(u.avatar)}')` : ''}">${u.avatar ? '' : esc((u.name || '?')[0].toUpperCase())}${u.online ? '<span class="on" title="Online"></span>' : ''}</div>
+      <div class="pfp" style="--c:${esc(u.color)};background-image:url('${esc(u.avatar || '/avatars/beanie.svg')}')">${u.online ? '<span class="on" title="Online"></span>' : ''}</div>
       <div class="who"><h1>${esc(u.name)}</h1><div class="h">hackyap/${esc(u.handle)}</div></div>
       <div class="acts">
         <button class="btn btn-secondary" id="share">${icon(I.copy, 14)} Copy link</button>

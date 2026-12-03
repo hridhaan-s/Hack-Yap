@@ -39,6 +39,7 @@ const Social = {
   paintBell() {
     const d = $('#bellDot');
     if (d) { d.textContent = this.unread > 99 ? '99+' : this.unread || ''; d.classList.toggle('show', this.unread > 0); }
+    const ab = $('#actBadge'); if (ab) { ab.textContent = this.unread > 99 ? '99+' : this.unread; ab.hidden = !this.unread; }
     updateTitle();
   },
   describe(n) {
@@ -46,14 +47,16 @@ const Social = {
     const where = n.dm ? 'in your DM' : n.channelName ? `in <b>#${esc(n.channelName)}</b>` : '';
     if (n.kind === 'mention') return `${who} mentioned you ${where}`;
     if (n.kind === 'reaction') return `${who} reacted ${esc(n.body.split(' ')[0])} to your message`;
-    if (n.kind === 'ping') return `${who} pinged you 👋`;
+    if (n.kind === 'ping') return `${who} pinged you`;
+    if (n.kind === 'badge' || n.kind === 'manager') return `${who} ${esc(n.body)}`;
     if (n.kind === 'thread') return `${who} replied in a thread ${where}`;
-    if (n.kind === 'meet') return `📅 ${esc(n.body.split(' · ')[0] || 'Meet')}`;
+    if (n.kind === 'meet') return `${esc(n.body.split(' · ')[0] || 'Meet')}`;
     return `${who} ${esc(n.kind)}`;
   },
   preview(n) {
     if (n.kind === 'reaction') return n.body.split(' ').slice(1).join(' ');
     if (n.kind === 'meet') return n.body.split(' · ').slice(1).join(' · ');
+    if (n.kind === 'badge' || n.kind === 'manager') return '';
     return n.body;
   },
   onNotif(n) {
@@ -74,7 +77,7 @@ const Social = {
     $$('.nbanner').forEach((b) => b.remove());
     const el = document.createElement('div');
     el.className = `nbanner ${n.kind}`;
-    el.innerHTML = `${n.kind === 'ping' ? '<span class="nb-wave">👋</span>' : ''}${avatar(n.actor || {})}
+    el.innerHTML = `${n.kind === 'ping' ? `<span class="nb-wave">${icon('wave', 20)}</span>` : ''}${avatar(n.actor || {})}
       <div class="nb-txt"><span>${this.describe(n)}</span>${this.preview(n) ? `<small>${esc(this.preview(n).slice(0, 90))}</small>` : ''}</div>
       ${n.kind === 'ping' && n.actor ? `<button class="btn btn-primary nb-reply">Reply</button>` : `<button class="btn btn-secondary nb-view">View</button>`}
       <button class="icon-btn nb-x">${icon('x', 14)}</button>`;
@@ -121,18 +124,20 @@ const Social = {
   },
   renderActivity() {
     const el = $('#activity'); if (!el) return;
-    const kinds = { all: null, mention: 'mention', ping: 'ping', reaction: 'reaction' };
+    const kinds = { all: null, mention: 'mention', ping: 'ping', reaction: 'reaction', thread: 'thread' };
     const list = this.notifs.filter((n) => !kinds[this.tab] || n.kind === kinds[this.tab]);
     el.innerHTML = `
       <div class="act-head"><h3>Activity</h3>
         <button class="icon-btn" data-a="mute" title="${this.muted ? 'Sounds off' : 'Sounds on'}">${icon(this.muted ? 'headOff' : 'volume', 17)}</button>
         ${this.unread ? `<button class="btn btn-secondary act-read" data-a="read">Mark all read</button>` : ''}
+        ${this.notifs.length ? `<button class="icon-btn" data-a="clear" title="Clear all">${icon('trash', 16)}</button>` : ''}
         <button class="icon-btn" data-a="close">${icon('x', 17)}</button></div>
-      <div class="seg act-tabs">${[['all', 'All'], ['mention', 'Mentions'], ['ping', 'Pings'], ['reaction', 'Reactions']].map(([k, l]) => `<button class="${this.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
+      <div class="seg act-tabs">${[['all', 'All'], ['mention', 'Mentions'], ['thread', 'Threads'], ['ping', 'Pings'], ['reaction', 'Reactions']].map(([k, l]) => `<button class="${this.tab === k ? 'on' : ''}" data-tab="${k}">${l}</button>`).join('')}</div>
       <div class="act-list">${list.map((n) => `
         <button class="act-item ${n.read ? '' : 'unread'}" data-n="${n.id}">
-          <span class="act-av">${avatar(n.actor || {})}<span class="act-kind ${n.kind}">${n.kind === 'ping' ? '👋' : n.kind === 'reaction' ? esc(n.body.split(' ')[0]) : '@'}</span></span>
+          <span class="act-av">${avatar(n.actor || {})}<span class="act-kind ${n.kind}">${icon(({ ping: 'wave', reaction: 'heart', thread: 'thread', meet: 'calendar', badge: 'trophy', manager: 'star' })[n.kind] || 'at', 11)}</span></span>
           <span class="act-txt"><span>${this.describe(n)}</span>${this.preview(n) ? `<small>${esc(this.preview(n).slice(0, 120))}</small>` : ''}<em>${ago(n.at)}</em></span>
+          <span class="act-del" data-del="${n.id}" title="Remove">${icon('x', 13)}</span>
         </button>`).join('') || `<div class="act-empty">${icon('bell', 28)}<b>All quiet</b><span>Mentions, pings and reactions land here.</span></div>`}</div>`;
     el.onclick = (e) => {
       const tab = e.target.closest('[data-tab]'); if (tab) { this.tab = tab.dataset.tab; return this.renderActivity(); }
@@ -140,6 +145,16 @@ const Social = {
       if (a === 'close') return this.closeActivity();
       if (a === 'mute') return this.toggleMute();
       if (a === 'read') return this.markRead();
+      if (a === 'clear') {
+        const b = e.target.closest('[data-a]');
+        if (!b.dataset.sure) { b.dataset.sure = 1; b.classList.add('danger-txt'); b.title = 'Click again to clear everything'; return; }
+        return api('/api/notifications', { method: 'DELETE' }).then((r) => { this.notifs = []; this.unread = r.unread; this.paintBell(); this.renderActivity(); });
+      }
+      const del = e.target.closest('[data-del]');
+      if (del) {
+        e.stopPropagation();
+        return api(`/api/notifications/${del.dataset.del}`, { method: 'DELETE' }).then((r) => { this.notifs = this.notifs.filter((x) => x.id !== Number(del.dataset.del)); this.unread = r.unread; this.paintBell(); this.renderActivity(); });
+      }
       const it = e.target.closest('[data-n]');
       if (it) { const n = this.notifs.find((x) => x.id === Number(it.dataset.n)); if (n) { this.closeActivity(); this.jump(n); } }
     };
@@ -308,7 +323,7 @@ const Social = {
           const txt = inp.value.trim(); if (!txt) return;
           const r = await api('/api/dms', { method: 'POST', body: { userId: f.user.id } }).catch((x) => { toast(x.message); return null; });
           if (!r) return;
-          const quote = st.kind === 'text' ? `“${st.text.slice(0, 60)}”` : st.kind === 'video' ? '🎥 video' : '📷 photo';
+          const quote = st.kind === 'text' ? `“${st.text.slice(0, 60)}”` : st.kind === 'video' ? 'video' : 'photo';
           send({ t: 'msg', channelId: r.dm.id, body: `↩️ Replied to your status (${quote}):\n${txt}`, nonce: 'st' + Date.now() });
           inp.value = ''; inp.blur(); toast('Reply sent');
         };
@@ -383,7 +398,7 @@ const Push = {
       if (!sub) sub = await this.reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: urlB64(key) });
       await api('/api/push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
       this.on = true;
-      if (!silent) toast('Notifications on 🔔');
+      if (!silent) toast('Notifications on');
       return true;
     } catch (e) { if (!silent) toast('Couldn’t turn on notifications'); console.warn(e); return false; }
   },
@@ -397,7 +412,7 @@ const Push = {
     toast(r.sent ? 'Test sent: check your notifications' : 'Turn notifications on first');
   },
   async install() {
-    if (this.installEvt) { this.installEvt.prompt(); const r = await this.installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('Installed 🎉'); this.installEvt = null; return; }
+    if (this.installEvt) { this.installEvt.prompt(); const r = await this.installEvt.userChoice.catch(() => null); if (r?.outcome === 'accepted') toast('Installed'); this.installEvt = null; return; }
     if (isStandalone()) return toast('Already installed');
     toast(isIOS ? 'Tap Share → Add to Home Screen' : 'Use your browser menu → Install Hack Yap');
   },

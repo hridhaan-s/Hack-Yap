@@ -63,7 +63,12 @@
     .meter { height: 4px; border-radius: 2px; background: var(--fill-2); overflow: hidden; margin-top: 2px; }
     .meter i { display: block; height: 100%; width: 0; transition: width 0.3s var(--ease), background 0.3s; }
     .avatar-pick { display: flex; align-items: center; gap: 18px; }
-    .avatar-pick .avatar { width: 64px; height: 64px; font-size: 26px; transition: background 0.3s; }
+    .avatar-pick .avatar { width: 72px; height: 72px; border-radius: 50%; flex: none; }
+    .chars { display: grid; grid-template-columns: repeat(6, 36px); gap: 7px; }
+    .chars button { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform .15s; }
+    .chars button img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+    .chars button:hover { transform: scale(1.08); }
+    .chars button.on { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
     .swatches { display: flex; flex-wrap: wrap; gap: 6px; }
     .swatches button { width: 32px; height: 32px; border-radius: 50%; border: 0; cursor: pointer; transition: transform 0.2s var(--spring), box-shadow 0.2s; }
     .swatches button.on { box-shadow: 0 0 0 2px #0a0a0a, 0 0 0 4px #fff; transform: scale(1.06); }
@@ -118,7 +123,8 @@ const COLORS = ['#0A84FF', '#30D158', '#FF9F0A', '#FF375F', '#BF5AF2', '#64D2FF'
 const card = document.getElementById('card');
 const path = location.pathname;
 const inviteCode = (path.match(/^\/join\/([a-z0-9]+)/i) || [])[1] || null;
-const state = { email: '', password: '', name: '', handle: '', color: COLORS[0], teamMode: inviteCode ? 'join' : 'create', invite: null };
+const CHARS = ['beanie', 'cowboy', 'bucket', 'cap', 'wizard', 'bow', 'headphones', 'crown', 'party', 'propeller', 'astro', 'beret'];
+const state = { email: '', password: '', name: '', handle: '', color: COLORS[0], avatar: CHARS[Math.floor(Math.random() * CHARS.length)], teamMode: inviteCode ? 'join' : 'create', invite: null };
 
 const api = async (url, opts = {}) => {
   const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts, body: opts.body && JSON.stringify(opts.body) });
@@ -207,8 +213,8 @@ function viewProfile() {
       <p class="lead">This is how your team will see you.</p>
       <form id="f">
         <div class="avatar-pick">
-          <div class="avatar" id="av" style="--c:${state.color}">${esc(initial(state.name || 'R'))}</div>
-          <div class="swatches" id="sw">${COLORS.map((c) => `<button type="button" aria-label="Colour" data-c="${c}" style="background:${c}" class="${c === state.color ? 'on' : ''}"></button>`).join('')}</div>
+          <img class="avatar" id="av" src="/avatars/${state.avatar}.svg" alt="">
+          <div class="chars" id="sw">${CHARS.map((c) => `<button type="button" aria-label="${c}" data-c="${c}" class="${c === state.avatar ? 'on' : ''}"><img src="/avatars/${c}.svg" alt=""></button>`).join('')}</div>
         </div>
         <div class="field"><label for="name">Name</label><input class="input" id="name" autocomplete="name" value="${esc(state.name)}" required autofocus></div>
         <div class="field"><label for="handle">Handle</label>
@@ -224,7 +230,6 @@ function viewProfile() {
   const av = document.getElementById('av');
   let touchedHandle = !!state.handle, checkT;
   f.name.oninput = () => {
-    av.textContent = initial(f.name.value || 'R');
     if (!touchedHandle) { f.handle.value = f.name.value.toLowerCase().replace(/[^a-z0-9_]+/g, '').slice(0, 20); checkHandle(); }
   };
   f.handle.oninput = () => { touchedHandle = true; f.handle.value = f.handle.value.toLowerCase().replace(/[^a-z0-9_]/g, ''); checkHandle(); };
@@ -240,8 +245,8 @@ function viewProfile() {
     }, 250);
   }
   document.getElementById('sw').onclick = (e) => {
-    const c = e.target.dataset.c; if (!c) return;
-    state.color = c; av.style.setProperty('--c', c);
+    const c = e.target.closest('[data-c]')?.dataset.c; if (!c) return;
+    state.avatar = c; av.src = `/avatars/${c}.svg`;
     document.querySelectorAll('#sw button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
   };
   document.getElementById('back').onclick = () => { state.name = f.name.value; state.handle = f.handle.value; viewAccount(); };
@@ -250,7 +255,7 @@ function viewProfile() {
     state.name = f.name.value.trim(); state.handle = f.handle.value.trim();
     const btn = document.getElementById('go'); btn.disabled = true; btn.textContent = 'Creating…';
     try {
-      await api('/api/signup', { method: 'POST', body: { email: state.email, password: state.password, name: state.name, handle: state.handle, color: state.color } });
+      await api('/api/signup', { method: 'POST', body: { email: state.email, password: state.password, name: state.name, handle: state.handle, color: state.color, avatarPreset: state.avatar } });
       state.password = '';
       viewTeam();
     } catch (x) {

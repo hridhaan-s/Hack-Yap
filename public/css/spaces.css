@@ -11,7 +11,7 @@
 .ch-title:hover { background: var(--fill); }
 .ch-title h1 { max-width: none; }
 .ch-title .hash { color: var(--label-3); font-size: 17px; font-weight: 500; display: inline-grid; place-items: center; }
-.ch-title > .icon:last-child { color: var(--label-3); transform: rotate(90deg); flex: none; }
+.ch-title > .icon:last-child { color: var(--label-3); flex: none; }
 .head-ico { width: 28px; height: 28px; border-radius: 8px; object-fit: cover; flex: none; box-shadow: 0 0 0 0.5px rgba(255,255,255,0.14); }
 @media (max-width: 760px) { .ch-title { max-width: none; flex: 1; } }
 
@@ -122,11 +122,10 @@
 .tc-avs .avatar { width: 22px; height: 22px; font-size: 9px; border-radius: 7px; box-shadow: 0 0 0 2px #000; }
 .tc-avs .avatar + .avatar { margin-left: -5px; }
 .tc-last { color: var(--label-3); }
+.tc-view .icon { transform: rotate(-90deg); }
 .tc-view { display: none; color: var(--label-3); align-items: center; gap: 2px; }
 .thread-chip:hover .tc-last { display: none; }
 .thread-chip:hover .tc-view { display: inline-flex; }
-.thread-ref { display: inline-flex; align-items: center; gap: 5px; background: none; border: 0; padding: 0; margin-bottom: 2px; color: var(--label-3); font: 500 11.5px var(--mono); cursor: pointer; }
-.thread-ref:hover { color: var(--blue); }
 
 /* ---- thread panel */
 .thread-panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(420px, 100vw); z-index: 44; background: #000; border-left: 0.5px solid var(--separator); display: flex; flex-direction: column;
@@ -149,3 +148,97 @@
 .tp-also { display: flex; align-items: center; gap: 6px; color: var(--label-3); font-size: 12.5px; cursor: pointer; }
 .tp-also input { accent-color: var(--blue); }
 @media (max-width: 760px) { .thread-panel { width: 100vw; border-left: 0; } }
+
+/* ---- roles, managers, custom badges */
+.ubadges { display: inline-flex; align-items: center; gap: 4px; margin: 0 2px 0 6px; vertical-align: 1px; flex-wrap: wrap; }
+.ubadge { display: inline-flex; align-items: center; gap: 3px; height: 17px; padding: 0 6px; border-radius: 6px; font: 600 10.5px var(--mono); letter-spacing: 0.02em; white-space: nowrap;
+  color: var(--b); background: color-mix(in srgb, var(--b) 14%, transparent); box-shadow: inset 0 0 0 0.5px color-mix(in srgb, var(--b) 45%, transparent); }
+.ubadge i { font-style: normal; font-size: 11px; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; }
+.ubadge.emo { padding: 0 4px; }
+.ubadge.more { --b: #8e8e93; }
+.member .ubadges, .cs-m .ubadges { margin-left: 4px; }
+.cs-m > span > .ubadges { margin: 3px 0 0; }
+.btn.on-mgr { color: var(--green) !important; }
+.role-sel { background: var(--fill); color: var(--label); border: 0; border-radius: 9px; padding: 6px 8px; font: inherit; font-size: 12.5px; cursor: pointer; }
+.bdg-list { display: grid; gap: 4px; }
+.bdg-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--fill); }
+.bdg-row .ubadge { height: 22px; font-size: 12px; padding: 0 8px; }
+.bdg-row small { color: var(--label-3); flex: 1; font-size: 12px; }
+.bdg-new { border-top: 0.5px solid var(--separator); padding-top: 8px; display: grid; gap: 8px; }
+.bdg-form { display: flex; gap: 8px; }
+.bdg-emo { width: 54px; text-align: center; flex: none; }
+.bdg-colors button { width: 24px; height: 24px; }
+.bdg-ideas { display: flex; flex-wrap: wrap; gap: 6px; }
+.bdg-ideas button { border: 0.5px solid var(--fill-2); background: none; color: var(--label-2); border-radius: 999px; padding: 4px 10px; font-size: 12px; cursor: pointer; }
+.bdg-ideas button:hover { background: var(--fill); color: var(--label); }
+.bdg-mi { justify-content: space-between; }
+.bdg-check { opacity: 0; color: var(--blue); }
+.bdg-mi.on .bdg-check { opacity: 1; }
+
+/* ---- thread reference, threads inbox, files & links, emoji picker */
+.thread-ref { display: block; color: var(--label-3); font-size: 12.5px; margin: 0 0 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.thread-ref button { background: none; border: 0; padding: 0; color: var(--blue); font: 600 12.5px var(--font); cursor: pointer; }
+.thread-ref button:hover { text-decoration: underline; }
+.emo-menu { padding: 0 !important; width: 340px !important; max-width: calc(100vw - 16px) !important; min-width: 0 !important; overflow: hidden; }
+.emo-pick { display: flex; flex-direction: column; max-height: 340px; }
+.emo-tabs { display: flex; gap: 2px; padding: 6px; border-bottom: 0.5px solid var(--separator); }
+.emo-tabs button { flex: 1; height: 30px; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 16px; filter: grayscale(0.7); opacity: 0.7; }
+.emo-tabs button.on, .emo-tabs button:hover { background: var(--fill); filter: none; opacity: 1; }
+.emo-grid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); overflow-x: hidden; gap: 2px; padding: 6px; overflow-y: auto; }
+.emo-grid button { height: 36px; min-width: 0; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; font-size: 21px; font-family: "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif; transition: transform 0.1s; }
+.emo-grid button:hover { background: var(--fill); transform: scale(1.12); }
+.emo-cat { grid-column: 1 / -1; font: 600 11px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--label-3); padding: 8px 4px 2px; }
+.fl-list, .ti-list { display: grid; gap: 4px; max-height: 60vh; overflow-y: auto; }
+.fl-it { display: flex; align-items: center; gap: 12px; padding: 8px; border-radius: 12px; color: inherit; text-decoration: none; }
+.fl-it:hover { background: var(--fill); }
+.fl-it > img, .fl-ic { width: 44px; height: 44px; border-radius: 9px; object-fit: cover; flex: none; background: var(--fill); display: grid; place-items: center; color: var(--label-2); }
+.fl-ic img { width: 20px; height: 20px; }
+.fl-txt { display: grid; min-width: 0; flex: 1; }
+.fl-txt b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fl-txt small { color: var(--label-3); font: 500 11.5px var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ti-sheet { width: min(620px, 100% - 24px) !important; }
+.ti { display: block; width: 100%; text-align: left; border: 0.5px solid var(--separator); background: #070708; color: inherit; border-radius: 14px; padding: 12px 14px; cursor: pointer; font: inherit; }
+.ti:hover { border-color: var(--fill-2); background: #0b0b0d; }
+.ti-where { display: flex; justify-content: space-between; color: var(--label-2); font: 600 12px var(--mono); margin-bottom: 8px; }
+.ti-where span { color: var(--label-3); font-weight: 400; }
+.ti-msg { display: flex; gap: 10px; margin: 6px 0; }
+.ti-msg .avatar { width: 28px; height: 28px; font-size: 11px; flex: none; }
+.ti-msg b { font-size: 13.5px; }
+.ti-msg time { color: var(--label-3); font-size: 11.5px; }
+.ti-body { font-size: 14px; color: var(--label); line-height: 1.4; overflow-wrap: anywhere; }
+.ti-replies { border-left: 2px solid var(--separator); padding-left: 10px; margin-left: 13px; }
+.ti-more { color: var(--blue); font-size: 12.5px; font-weight: 600; margin: 4px 0 4px 38px; }
+.ti-reply { margin-top: 8px; padding: 8px 12px; border-radius: 9px; border: 0.5px solid var(--separator); color: var(--label-3); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+
+/* ---- delete / edit affordances, SVG glyph pickers */
+.btn-danger { background: var(--red); color: #fff; border: 0; }
+.btn-danger:hover:not(:disabled) { filter: brightness(1.1); }
+.btn-danger:disabled { opacity: 0.4; cursor: not-allowed; }
+.danger-zone { display: grid; gap: 6px; padding: 12px; border-radius: 14px; border: 0.5px solid color-mix(in srgb, var(--red) 45%, transparent); background: color-mix(in srgb, var(--red) 7%, transparent); }
+.danger-zone b { display: flex; align-items: center; gap: 6px; color: var(--red); font-size: 14px; }
+.danger-zone small { color: var(--label-3); font-size: 12.5px; line-height: 1.4; }
+.glyphs button { color: var(--label-2); display: grid; place-items: center; }
+.glyphs button.on { color: #fff; }
+.bdg-icons { grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); }
+.bdg-icons button { height: 30px; }
+.bdg-prev { display: inline-flex; align-items: center; min-width: 96px; }
+.bdg-prev .ubadge, .bdg-row .ubadge { height: 22px; font-size: 12px; padding: 0 8px; gap: 5px; }
+.bdg-row.editing { box-shadow: inset 0 0 0 1px var(--blue); }
+.ubadge .icon { flex: none; }
+.t-edit { width: 100%; min-height: 64px; resize: vertical; background: #0b0b0c; color: var(--label); border: 0.5px solid var(--blue); border-radius: 10px; padding: 8px 10px; font: inherit; font-size: 14.5px; outline: none; }
+.t-edit-bar { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+.dm { position: relative; }
+.dm-x { display: none; width: 22px; height: 22px; border-radius: 6px; place-items: center; color: var(--label-3); flex: none; }
+.dm:hover .dm-x { display: grid; }
+.dm:hover .badge, .dm:hover .live { display: none; }
+.dm-x:hover { background: var(--fill-2); color: var(--label); }
+.dm.active .dm-x:hover { background: rgba(0,0,0,0.1); color: #000; }
+@media (hover: none) { .dm-x { display: none !important; } }
+.act-item { position: relative; }
+.act-del { position: absolute; top: 10px; right: 10px; width: 24px; height: 24px; border-radius: 7px; display: none; place-items: center; color: var(--label-3); }
+.act-item:hover .act-del { display: grid; }
+.act-del:hover { background: var(--fill-2); color: var(--label); }
+.act-kind .icon { width: 11px; height: 11px; }
+.cx-hand .icon { color: #000; }
+.emo-tabs button { color: var(--label-3); display: grid; place-items: center; }
+.emo-tabs button.on { color: var(--label); }

@@ -267,8 +267,8 @@ const CallX = {
       b('mute', icon(Call.muted ? 'micOff' : 'mic', 22), Call.muted ? 'Unmute' : 'Mute', `${Call.muted ? 'Unmute' : 'Mute'} · M`, Call.muted ? 'off' : '') +
       b('cam', icon(Call.cam ? 'video' : 'videoOff', 22), 'Camera', `Camera ${Call.cam ? 'off' : 'on'} · V`, Call.cam ? 'on' : 'off') +
       b('share', icon('screen', 22), Call.sharing ? 'Stop' : 'Share', `${Call.sharing ? 'Stop sharing' : 'Share screen'} · S`, Call.sharing ? 'on blue' : 'nomob') +
-      b('react', '<span class="cx-emo">😀</span>', 'React', 'Reactions') +
-      b('hand', '<span class="cx-emo">✋</span>', up ? 'Lower' : 'Hand', `${up ? 'Lower' : 'Raise'} hand · H`, up ? 'on amber' : '') +
+      b('react', icon('smile', 22), 'React', 'Reactions') +
+      b('hand', icon('hand', 22), up ? 'Lower' : 'Hand', `${up ? 'Lower' : 'Raise'} hand · H`, up ? 'on amber' : '') +
       b('chat', icon('chat', 22), 'Chat', window.innerWidth > 1100 ? `${this.chat ? 'Hide' : 'Show'} chat beside the call` : 'Switch to chat', this.chat && window.innerWidth > 1100 ? 'on' : '') +
       b('more', icon('dots', 22), 'More', 'Devices, layout, pop out', Call.deaf ? 'off' : '') +
       b('leave', icon('hangup', 26), 'Leave', 'Leave call', 'red');
@@ -614,7 +614,7 @@ const CallX = {
     this.showNext();
     if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
       try {
-        const n = new Notification(`📞 ${m.from.name} is calling`, { body: m.dm ? 'Hack Yap audio call' : `#${m.channelName}`, tag: 'ring' + m.channelId, requireInteraction: true, icon: m.from.avatar || '/favicon.svg' });
+        const n = new Notification(`${m.from.name} is calling`, { body: m.dm ? 'Hack Yap audio call' : `#${m.channelName}`, tag: 'ring' + m.channelId, requireInteraction: true, icon: m.from.avatar || '/favicon.svg' });
         n.onclick = () => { window.focus(); n.close(); };
         this.incoming.get(m.ringId).notif = n;
       } catch {}
@@ -809,7 +809,7 @@ const CallX = {
     if (m.channelId !== Call.channelId) return;
     if (m.hands) this.hands = new Set(m.hands);
     if (m.emoji === '✋') {
-      if (m.hand && m.cid !== S.cid) { this.chime('hand'); toast(`✋ ${user(m.userId).name.split(' ')[0]} raised their hand`); }
+      if (m.hand && m.cid !== S.cid) { this.chime('hand'); toast(`${user(m.userId).name.split(' ')[0]} raised their hand`); }
       this.paintHands();
       if (!m.hand) return;
     }
@@ -841,7 +841,7 @@ const CallX = {
     if (view) $$('.tile[data-cid]', view).forEach((t) => {
       const up = this.hands.has(t.dataset.cid);
       let b = $('.cx-hand', t);
-      if (up && !b) { b = document.createElement('span'); b.className = 'cx-hand'; b.textContent = '✋'; t.appendChild(b); }
+      if (up && !b) { b = document.createElement('span'); b.className = 'cx-hand'; b.innerHTML = icon('hand', 16); t.appendChild(b); }
       if (!up && b) b.remove();
       t.classList.toggle('cx-hand-up', up);
     });

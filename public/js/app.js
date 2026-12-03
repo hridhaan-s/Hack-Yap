@@ -85,12 +85,61 @@ const ICONS = {
   hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
   thread: '<path d="M4 5h16v10H9l-5 4z"/><path d="M8 9h8M8 12h5"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  canvas: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h5"/>',
+  starFill: '<path fill="currentColor" d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/>',
+  // ---- glyph set for badges, channel/workspace icons and statuses (SVG only, no emoji in the UI)
+  bolt: '<path d="M13 2 4 14h7l-1 8 9-12h-7z"/>',
+  trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 21h8M9 17h6"/>',
+  brain: '<path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-2 5 3 3 0 0 0 2 5 3 3 0 0 0 6 1V5a3 3 0 0 0-3-1zM15 4a3 3 0 0 1 3 3 3 3 0 0 1 2 5 3 3 0 0 1-2 5 3 3 0 0 1-6 1"/>',
+  bug: '<rect x="7" y="8" width="10" height="12" rx="5"/><path d="M9 8a3 3 0 0 1 6 0M12 12v8M3 13h4M17 13h4M4 7l3 2M20 7l-3 2M4 19l3-2M20 19l-3-2"/>',
+  rocket: '<path d="M12 3c4 2 6 6 6 10l-3 3H9l-3-3c0-4 2-8 6-10z"/><circle cx="12" cy="10" r="2"/><path d="M9 16l-2 5 3-2M15 16l2 5-3-2"/>',
+  palette: '<path d="M12 3a9 9 0 1 0 0 18c1.5 0 2-1 2-2s-1-1.5-1-2.5S14 15 15 15h2a4 4 0 0 0 4-4c0-4.5-4-8-9-8z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/>',
+  sprout: '<path d="M12 21v-8M12 13c0-4-3-6-7-6 0 4 3 6 7 6zM12 11c0-3 2-5 6-5 0 3-2 5-6 5"/>',
+  flame: '<path d="M12 3c1 4 5 5 5 10a5 5 0 0 1-10 0c0-3 2-4 2-6 1 1 2 2 2 4 1-2 1-5 1-8z"/>',
+  coffee: '<path d="M4 9h13v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zM17 10h1.5a2.5 2.5 0 0 1 0 5H17M8 3v3M12 3v3"/>',
+  book: '<path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2zM4 21V5M8 7h7"/>',
+  wrench: '<path d="M15 4a5 5 0 0 0-5 6l-6 6a2 2 0 0 0 3 3l6-6a5 5 0 0 0 6-5l-3 3-3-1-1-3z"/>',
+  gamepad: '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7 11v3M5.5 12.5h3"/><circle cx="15.5" cy="11.5" r="1"/><circle cx="18" cy="14" r="1"/>',
+  flask: '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.5 15h9"/>',
+  box: '<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9zM4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  terminal: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7 9 3 3-3 3M12 15h5"/>',
+  shield: '<path d="M12 3 5 6v5c0 5 3 8 7 10 4-2 7-5 7-10V6z"/><path d="m9 12 2 2 4-4"/>',
+  heart: '<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',
+  crown: '<path d="m3 8 4 4 5-7 5 7 4-4-2 11H5z"/>',
+  sparkle: '<path d="M12 3c.6 4 2.4 5.8 6.5 6.5-4.1.7-5.9 2.5-6.5 6.5-.6-4-2.4-5.8-6.5-6.5C9.6 8.8 11.4 7 12 3zM19 15c.3 1.6 1 2.3 2.5 2.5-1.5.3-2.2 1-2.5 2.5-.3-1.5-1-2.2-2.5-2.5 1.5-.2 2.2-.9 2.5-2.5z"/>',
+  target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  cpu: '<rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9.5" y="9.5" width="5" height="5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/>',
+  laptop: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.5a6 6 0 0 1-5-2.7L3 15.5a1.5 1.5 0 0 1 2.5-1.7L8 16"/>',
+  plane: '<path d="M10 4a2 2 0 0 1 4 0v5l7 4v2l-7-2v4l2 2v1l-4-1-4 1v-1l2-2v-4l-7 2v-2l7-4z"/>',
+  food: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 21V3c-2 1-3 4-3 8h3"/>',
+  thermo: '<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 17v-6"/>',
+  party: '<path d="M4 20 8 8l8 8zM8 8c2-2 4-2 6 0M14 4l1 2M19 6l-2 1M18 11l2 1M12 3h.01M20 9h.01M16 2h.01"/>',
+  key: '<circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3M15 8l2 2"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  cloud: '<path d="M7 18a4 4 0 0 1-.5-8A6 6 0 0 1 18 9a4.5 4.5 0 0 1-.5 9z"/>',
+  train: '<rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 11h14M9 21l-2-3M15 21l2-3M8.5 14h.01M15.5 14h.01"/>',
+  mega: '<path d="M3 10v4h4l8 5V5L7 10zM18 9a4 4 0 0 1 0 6"/>',
+  infinity: '<path d="M7 9c-3 0-4 1.5-4 3s1 3 4 3c4 0 6-6 10-6 3 0 4 1.5 4 3s-1 3-4 3c-4 0-6-6-10-6z"/>',
+  braces: '<path d="M8 3c-2 0-3 1-3 3v3c0 1.5-1 2-2 3 1 1 2 1.5 2 3v3c0 2 1 3 3 3M16 3c2 0 3 1 3 3v3c0 1.5 1 2 2 3-1 1-2 1.5-2 3v3c0 2-1 3-3 3"/>',
+  ghost: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.5 2-2-2-2 2-2.5-2z"/><path d="M9.5 10h.01M14.5 10h.01"/>',
+  satellite: '<path d="m13 7 4 4M4 13l3 3 9-9-3-3z"/><path d="M8 17l-2 2M16 13a3 3 0 0 1 3 3M16 9a7 7 0 0 1 7 7"/>',
   fork: '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a3 3 0 0 0 3 3h6a3 3 0 0 0 3-3V7M12 12v5"/>',
 };
+/** SVG glyphs people can pick for badges, channel/workspace icons and statuses. */
+const GLYPH_KEYS = ['bolt', 'rocket', 'terminal', 'code', 'braces', 'bug', 'brain', 'cpu', 'laptop', 'flask', 'box', 'wrench', 'shield', 'key',
+  'trophy', 'crown', 'target', 'flag', 'star', 'sparkle', 'flame', 'heart', 'palette', 'gamepad', 'headphones', 'music', 'camera', 'book',
+  'coffee', 'food', 'moon', 'sun', 'cloud', 'sprout', 'plane', 'train', 'thermo', 'party', 'mega', 'ghost', 'satellite', 'globe', 'infinity', 'hash'];
 const icon = (n, s = 18) => `<svg class="icon" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[n] || ''}</svg>`;
-const avatar = (u, extra = '') => u?.avatar
-  ? `<span class="avatar ${extra}" style="--c:${esc(u.color || '#8e8e93')};background:url('${esc(u.avatar)}') center/cover"></span>`
-  : `<span class="avatar ${extra}" style="--c:${esc(u?.color || '#8e8e93')}">${esc(initial(u?.name))}</span>`;
+/** Illustrated characters everyone can wear instead of a photo (public/avatars). */
+const AVATAR_KEYS = ['beanie', 'cowboy', 'bucket', 'cap', 'wizard', 'bow', 'headphones', 'crown', 'party', 'propeller', 'astro', 'beret'];
+const AVATAR_NAMES = { beanie: 'Beanie', cowboy: 'Cowboy', bucket: 'Bucket hat', cap: 'Cap', wizard: 'Wizard', bow: 'Bow', headphones: 'Headphones', crown: 'Crown', party: 'Party hat', propeller: 'Propeller', astro: 'Astronaut', beret: 'Beret' };
+const avatarSrc = (u) => u?.avatar || `/avatars/${AVATAR_KEYS[Math.abs(Number(u?.id) || 0) % AVATAR_KEYS.length]}.svg`;
+const isCharacter = (src) => /^\/avatars\/[a-z]+\.svg$/.test(src || '');
+const avatar = (u, extra = '') => `<span class="avatar ${extra}" style="--c:${esc(u?.color || '#8e8e93')};background:url('${esc(avatarSrc(u))}') center/cover"></span>`;
+/** Grid of characters; the chosen one gets .on. */
+const characterGrid = (current) => `<div class="char-grid">${AVATAR_KEYS.map((k) => `<button type="button" data-char="${k}" title="${AVATAR_NAMES[k]}" class="${current === `/avatars/${k}.svg` ? 'on' : ''}"><img src="/avatars/${k}.svg" alt="${AVATAR_NAMES[k]}"></button>`).join('')}</div>`;
 
 function toast(text, ms = 2600) {
   const el = document.createElement('div');
@@ -189,6 +238,7 @@ function onEvent(m) {
       if (u) Object.assign(u, m.user);
       if (S.me.id === m.user.id) Object.assign(S.me, m.user);
       renderMembers(); renderRail();
+      People.refresh?.();
       break;
     }
     case 'channel':
@@ -231,6 +281,7 @@ function onEvent(m) {
     }
     default:
       if (String(m.t).startsWith('callx.')) CallX.onEvent(m);
+      else if (String(m.t).startsWith('canvas.')) Canvas.onEvent(m);
       else Spaces.onEvent(m);
   }
 }
@@ -248,8 +299,10 @@ function renderShell() {
       <div class="stories" id="stories"></div>
       <div class="side-scroll">
         <div id="fmNavSlot"></div>
+        <button class="ch" id="threadsNav"><span class="hash">${icon('thread', 14)}</span><span class="name">Threads</span></button>
         <button class="ch" id="savedNav"><span class="hash">${icon('bookmark', 14)}</span><span class="name">Saved</span></button>
         <div id="meetsSlot"></div>
+        <div id="canvasSlot"></div>
         <div class="side-sec">Channels <button class="icon-btn" id="newChannel" title="New channel">${icon('plus', 14)}</button></div>
         <div id="channels"></div>
         <div class="side-sec">Direct messages <button class="icon-btn" id="newDM" title="New message">${icon('plus', 14)}</button></div>
@@ -276,6 +329,7 @@ function renderShell() {
           <textarea id="input" rows="1" placeholder="Message" spellcheck="true"></textarea>
           <div class="composer-bar">
             <button class="icon-btn" id="attachBtn" title="Attach files (or paste a screenshot)">${icon('clip', 17)}</button>
+            <button class="icon-btn" id="emojiBtn" title="Emoji">${icon('smile', 17)}</button>
             <button class="icon-btn" id="codeBtn" title="Code block">${icon('code', 17)}</button>
             <button class="icon-btn" id="musicBtn" title="Frequency (music)">${icon('music', 17)}</button>
             <button class="icon-btn" id="repoBtn" title="Share a GitHub repo">${icon('github', 17)}</button>
@@ -292,6 +346,9 @@ function renderShell() {
 
   $('#searchBtn').onclick = () => Search.open();
   $('#savedNav').onclick = sheetSaved;
+  $('#threadsNav').onclick = () => Lay.threadsSheet();
+  $('#emojiBtn').onclick = (e) => Lay.emojiPicker(e.currentTarget, (em) => { const i = $('#input'); i.focus(); i.setRangeText(em, i.selectionStart, i.selectionEnd, 'end'); i.dispatchEvent(new Event('input')); });
+  Lay.bindShortcuts();
   $('#bellBtn').onclick = () => Social.openActivity();
   $('#newChannel').onclick = sheetNewChannel;
   $('#newDM').onclick = sheetNewDM;
@@ -338,7 +395,7 @@ function renderMembers() {
   el.innerHTML = list.map((u) => `
     <a class="member ${u.online ? '' : 'offline'}" title="@${esc(u.handle)}" href="/${esc(u.handle)}" target="_blank" data-uid="${u.id}">
       <span style="position:relative">${avatar(u)}<span class="presence ${u.online ? 'on' : ''}"></span></span>
-      <div><div>${esc(u.name)}${u.id === S.me.id ? ' <span style="color:var(--label-3)">(you)</span>' : ''}</div>${u.status ? `<div class="st">${esc(u.status)}</div>` : ''}</div>
+      <div><div>${esc(u.name)}${u.id === S.me.id ? ' <span style="color:var(--label-3)">(you)</span>' : ''} ${Spaces.badgesHTML(u.id, S.channel, { compact: true, max: 2 })}</div>${u.status ? `<div class="st">${esc(u.status)}</div>` : ''}</div>
     </a>`).join('');
   $$('.member[data-uid]', el).forEach((a) => a.onclick = (e) => { e.preventDefault(); personMenu(a, Number(a.dataset.uid)); });
 }
@@ -348,13 +405,13 @@ function personMenu(anchor, uid) {
   const m = popMenu(anchor, `<div class="who">${avatar(u)}<div><b>${esc(u.name)}</b><small>@${esc(u.handle)}${u.status ? ' · ' + esc(u.status) : ''}</small></div></div><hr>
     ${uid !== S.me.id ? `<div class="mi" data-a="dm">${icon('chat', 16)} Message</div>` : ''}
     <div class="mi" data-a="profile">${icon('user', 16)} View profile</div>
-    ${uid !== S.me.id ? `<div class="mi" data-a="ping">${icon('wave', 16)} Ping 👋</div><div class="mi" data-a="mention">${icon('at', 16)} Mention</div>` : ''}`);
+    ${uid !== S.me.id ? `<div class="mi" data-a="ping">${icon('wave', 16)} Ping</div><div class="mi" data-a="mention">${icon('at', 16)} Mention</div>` : ''}`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     m.remove();
     if (a === 'dm') openDM(uid);
     if (a === 'ping') Social.ping(uid);
-    if (a === 'profile') window.open(`/${u.handle}`, '_blank');
+    if (a === 'profile') People.open(uid);
     if (a === 'mention') { const i = $('#input'); i.value += `@${u.handle} `; i.focus(); }
   };
 }
@@ -366,15 +423,27 @@ function renderDMs() {
   el.innerHTML = list.map((d) => {
     const o = dmOthers(d), first = o[0] || S.me;
     const online = o.some((u) => u.online);
-    const prev = d.last ? `${d.last.userId === S.me.id ? 'You: ' : ''}${d.last.body}` : 'Say hi 👋';
+    const prev = d.last ? `${d.last.userId === S.me.id ? 'You: ' : ''}${d.last.body}` : 'Say hi';
     const inCall = (S.calls[d.id] || []).length;
     return `<button class="dm ${d.id === S.channel && !FM.open ? 'active' : ''} ${d.unread ? 'unread' : ''}" data-dm="${d.id}">
       <span class="dm-av">${o.length > 1 ? `<span class="stack2">${avatar(o[0])}${avatar(o[1])}</span>` : avatar(first)}${online ? '<span class="presence on"></span>' : ''}</span>
       <span class="dm-txt"><b>${esc(dmName(d))}</b><span>${esc(prev.replace(/\s+/g, ' ').slice(0, 60))}</span></span>
-      ${inCall ? `<span class="live">${icon('volume', 13)}</span>` : d.unread ? `<span class="badge">${d.unread > 99 ? '99+' : d.unread}</span>` : ''}</button>`;
+      ${inCall ? `<span class="live">${icon('volume', 13)}</span>` : d.unread ? `<span class="badge">${d.unread > 99 ? '99+' : d.unread}</span>` : ''}
+      <span class="dm-x" data-hide="${d.id}" title="Close conversation">${icon('x', 13)}</span></button>`;
   }).join('') || `<div class="side-empty">No DMs yet. Tap a member to message them.</div>`;
-  $$('.dm', el).forEach((b) => b.onclick = () => openChannel(Number(b.dataset.dm)));
+  $$('.dm', el).forEach((b) => b.onclick = (e) => {
+    const x = e.target.closest('[data-hide]');
+    if (x) { e.stopPropagation(); return hideDM(Number(x.dataset.hide)); }
+    openChannel(Number(b.dataset.dm));
+  });
   updateTitle();
+}
+async function hideDM(id) {
+  try { await api(`/api/dms/${id}`, { method: 'DELETE' }); } catch (x) { return toast(x.message); }
+  S.dms = S.dms.filter((d) => d.id !== id); S.messages.delete(id);
+  renderDMs();
+  if (S.channel === id && S.channels[0]) openChannel(S.channels[0].id);
+  toast('Conversation closed. It comes back if someone messages you.');
 }
 async function loadDMs() {
   const r = await api('/api/dms').catch(() => null);
@@ -425,6 +494,8 @@ function renderHeader() {
     <div class="topic">${esc(c.topic || '')}</div>
     <div class="tools">
       ${mine ? `<div class="seg view-seg"><button class="${S.view === 'chat' ? 'on' : ''}" data-view="chat">${icon('chat', 14)}<span>Chat</span></button><button class="${S.view === 'call' ? 'on' : ''}" data-view="call">${icon('video', 14)}<span>Call</span></button></div>` : ''}
+      <button class="icon-btn" id="canvasBtn" title="Canvas">${icon('canvas')}</button>
+      <button class="icon-btn" id="filesBtn" title="Files &amp; links">${icon('file')}</button>
       <button class="icon-btn" id="pinsBtn" title="Pinned messages">${icon('pin')}</button>
       <button class="icon-btn" id="schedBtn" title="Schedule a meet">${icon('calendar')}</button>
       ${c.dm && o.length === 1 ? `<button class="icon-btn" id="pingBtn" title="Ping ${esc(o[0].name.split(' ')[0])}">${icon('wave')}</button>` : ''}
@@ -436,6 +507,9 @@ function renderHeader() {
   $('#pingBtn') && ($('#pingBtn').onclick = () => Social.ping(o[0].id));
   $('#schedBtn').onclick = () => Meets.openScheduler(c.id);
   $('#pinsBtn').onclick = () => sheetPins(c.id);
+  $('#canvasBtn').onclick = () => Canvas.openForChannel(c.id);
+  $('#filesBtn').onclick = () => Lay.filesSheet(c);
+
   $('#chTitle') && ($('#chTitle').onclick = () => Spaces.channelSheet(c.id));
   $('#inspBtn').onclick = () => setInspector(!S.inspector);
   $('#navToggle').onclick = () => $('#app').classList.toggle('nav-open');
@@ -480,6 +554,7 @@ async function openTeam(id, refresh = false) {
   S.teamUnread.delete(id);
   S.channels = data.channels;
   S.members = new Map(data.members.map((u) => [u.id, u]));
+  S.badges = data.badges || [];
   S.calls = data.calls;
   S.offset = data.serverNow - Date.now();
   $('#teamName').textContent = teamOf(id)?.name || '';
@@ -560,7 +635,7 @@ const ytIds = (body) => [...new Set([...String(body).matchAll(/(?:youtu\.be\/|[?
 // ====================================================================== feed
 function messageHTML(m, prev) {
   const u = user(m.userId);
-  const first = !prev || prev.userId !== m.userId || m.at - prev.at > 5 * 60 * 1000 || dayKey(prev.at) !== dayKey(m.at);
+  const first = !prev || prev.userId !== m.userId || m.at - prev.at > 5 * 60 * 1000 || dayKey(prev.at) !== dayKey(m.at) || m.alsoChannel || prev.thread?.count;
   const key = m.id + ':' + m.body.length + ':' + (m.editedAt || 0);
   let body = htmlCache.get(key);
   if (!body) { body = md(m.body); if (m.id > 0) htmlCache.set(key, body); }
@@ -570,14 +645,14 @@ function messageHTML(m, prev) {
   const repos = ghRepos(m.body).map((r) => `<a class="repo-card" data-repo="${esc(r)}" href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${repoCardInner(r)}</a>`).join('');
   const rq = m.replyTo ? (m.replyTo.deleted
     ? `<div class="reply-quote gone">${icon('reply', 12)} Original message was deleted</div>`
-    : `<button class="reply-quote" data-jumpmsg="${m.replyTo.id}">${icon('reply', 12)}${avatar(user(m.replyTo.userId))}<b>${esc(user(m.replyTo.userId).name.split(' ')[0])}</b><span>${esc(m.replyTo.body || (m.replyTo.files ? '📎 Attachment' : ''))}</span></button>`) : '';
-  return `<div class="msg ${first || m.replyTo ? 'first' : ''} ${m.pending ? 'pending' : ''} ${m.pinnedBy ? 'pinned' : ''} ${mentionsMe(m.body) && m.userId !== S.me.id ? 'mentioned' : ''}" data-id="${m.id}">
+    : `<button class="reply-quote" data-jumpmsg="${m.replyTo.id}">${icon('reply', 12)}${avatar(user(m.replyTo.userId))}<b>${esc(user(m.replyTo.userId).name.split(' ')[0])}</b><span>${esc(m.replyTo.body || (m.replyTo.files ? 'Attachment' : ''))}</span></button>`) : '';
+  return `<div data-uid="${m.userId}" class="msg ${first || m.replyTo ? 'first' : ''} ${m.pending ? 'pending' : ''} ${m.pinnedBy ? 'pinned' : ''} ${mentionsMe(m.body) && m.userId !== S.me.id ? 'mentioned' : ''}" data-id="${m.id}">
     ${first || m.replyTo ? avatar(u) : `<div class="gutter">${timeOf(m.at)}</div>`}
     <div>
       ${m.pinnedBy ? `<div class="pin-flag">${icon('pin', 11)} Pinned by ${m.pinnedBy === S.me.id ? 'you' : esc(user(m.pinnedBy).name.split(' ')[0])}</div>` : ''}
-      ${rq}${Spaces.threadRefHTML(m)}
-      ${first || m.replyTo ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
-      ${m.body ? `<div class="body">${body}${m.editedAt ? ' <span class="edited" title="Edited ' + esc(new Date(m.editedAt).toLocaleString()) + '">(edited)</span>' : ''}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
+      ${rq}
+      ${first || m.replyTo ? `<div class="meta"><a class="who-link" href="/${esc(u.handle)}" target="_blank"><b>${esc(u.name)}</b></a>${Spaces.badgesHTML(u.id, m.channelId)}<span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>` : ''}
+      ${Spaces.threadRefHTML(m)}${m.body ? `<div class="body">${body}${m.editedAt ? ' <span class="edited" title="Edited ' + esc(new Date(m.editedAt).toLocaleString()) + '">(edited)</span>' : ''}</div>` : ''}${filesHTML(m.files)}${yt}${repos}
       ${reacts ? `<div class="reactions">${reacts}</div>` : ''}${Spaces.threadSummaryHTML(m)}
     </div>
     ${m.pending ? '' : `<div class="msg-tools">${['👍', '🔥', '😂', '✅'].map((e) => `<button data-react="${e}" title="React">${e}</button>`).join('')}
@@ -590,7 +665,7 @@ function messageHTML(m, prev) {
 
 // ---- message actions (Slack-style ⋯ menu, right-click, long-press)
 const msgById = (id) => (S.messages.get(S.channel) || []).find((x) => x.id === id);
-const isOwner = () => teamOf(S.team)?.role === 'owner' && !channel(S.channel)?.dm;
+const isOwner = () => Spaces.canManage(channel(S.channel));
 function msgAction(a, m, anchor) {
   if (a === 'reply') return setReply(m);
   if (a === 'thread') return Spaces.openThread(m.id);
@@ -633,7 +708,7 @@ function setReply(m) {
   S.reply = m ? { id: m.id, channelId: m.channelId } : null;
   const bar = $('#replyBar'); if (!bar) return;
   if (!m) { bar.classList.remove('show'); bar.innerHTML = ''; return; }
-  bar.innerHTML = `${icon('reply', 14)}<span>Replying to <b>${esc(user(m.userId).name.split(' ')[0])}</b> <em>${esc((m.body || '📎 Attachment').slice(0, 90))}</em></span><button class="icon-btn" id="replyX" title="Cancel (Esc)">${icon('x', 14)}</button>`;
+  bar.innerHTML = `${icon('reply', 14)}<span>Replying to <b>${esc(user(m.userId).name.split(' ')[0])}</b> <em>${esc((m.body || 'Attachment').slice(0, 90))}</em></span><button class="icon-btn" id="replyX" title="Cancel (Esc)">${icon('x', 14)}</button>`;
   bar.classList.add('show');
   $('#replyX').onclick = () => setReply(null);
   $('#input').focus();
@@ -642,7 +717,7 @@ async function toggleSave(m) {
   const r = await api('/api/saved', { method: 'POST', body: { messageId: m.id } }).catch((e) => { toast(e.message); return null; });
   if (!r) return;
   r.saved ? S.saved.add(m.id) : S.saved.delete(m.id);
-  toast(r.saved ? 'Saved for later 🔖' : 'Removed from saved');
+  toast(r.saved ? 'Saved for later' : 'Removed from saved');
   renderFeed({ keep: true });
 }
 function markUnreadFrom(m) {
@@ -683,7 +758,7 @@ function startEdit(m) {
 }
 function confirmDelete(m) {
   sheet(`<h3>Delete message?</h3><p class="sub">This can’t be undone. It disappears for everyone.</p>
-    <div class="del-preview">${avatar(user(m.userId))}<div><b>${esc(user(m.userId).name)}</b><span>${esc((m.body || '📎 Attachment').slice(0, 200))}</span></div></div>
+    <div class="del-preview">${avatar(user(m.userId))}<div><b>${esc(user(m.userId).name)}</b><span>${esc((m.body || 'Attachment').slice(0, 200))}</span></div></div>
     <div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-primary danger-btn" id="delGo">Delete</button></div>`, (el) => {
     $('#delGo', el).onclick = () => { send({ t: 'delete', messageId: m.id }); closeScrim(); toast('Message deleted'); };
     $('#delGo', el).focus();
@@ -698,7 +773,7 @@ function msgListSheet(title, sub, items, empty) {
   sheet(`<h3>${title}</h3><p class="sub">${sub}</p><div class="msg-list">${items.map((m) => `
       <button class="ml-item" data-ch="${m.channelId}" data-id="${m.id}" data-team="${m.teamId || ''}" data-dm="${m.dm ? 1 : ''}">
         ${avatar(m.user || user(m.userId))}<div><div class="ml-top"><b>${esc((m.user || user(m.userId)).name)}</b><span>${m.channelName ? '#' + esc(m.channelName) + ' · ' : ''}${new Date(m.at).toLocaleDateString([], { month: 'short', day: 'numeric' })}</span></div>
-        <span class="ml-body">${esc((m.body || '📎 Attachment').slice(0, 220))}</span></div></button>`).join('') || `<div class="ml-empty">${empty}</div>`}</div>
+        <span class="ml-body">${esc((m.body || 'Attachment').slice(0, 220))}</span></div></button>`).join('') || `<div class="ml-empty">${empty}</div>`}</div>
     <div class="row"><button type="button" class="btn btn-secondary" data-close>Close</button></div>`, (el) => {
     $$('.ml-item', el).forEach((b) => b.onclick = () => {
       closeScrim();
@@ -713,7 +788,7 @@ async function sheetPins(channelId) {
 }
 async function sheetSaved() {
   const r = await api('/api/saved').catch(() => ({ saved: [] }));
-  msgListSheet(`${icon('bookmark', 18)} Saved for later`, 'Only you can see this list.', r.saved, 'Nothing saved. Tap 🔖 on any message to keep it here.');
+  msgListSheet(`${icon('bookmark', 18)} Saved for later`, 'Only you can see this list.', r.saved, 'Nothing saved. Tap the bookmark on any message to keep it here.');
 }
 // right-click and long-press open the ⋯ menu
 document.addEventListener('contextmenu', (e) => {
@@ -834,6 +909,8 @@ $('#app').addEventListener('click', (e) => {
   if (ct) { const id = Number(ct.closest('.msg').dataset.id); const m = (S.messages.get(S.channel) || []).find((x) => x.id === id); if (m) { navigator.clipboard.writeText(m.body); toast('Copied'); } return; }
   const lb = e.target.closest('[data-lightbox]');
   if (lb) { openLightbox(lb.dataset.lightbox); return; }
+  const who = e.target.closest('.msg .who-link, .msg > .avatar');
+  if (who && !e.ctrlKey && !e.metaKey) { e.preventDefault(); const id = Number(who.closest('.msg').dataset.uid); if (id) People.open(id); return; }
   const yt = e.target.closest('[data-yt]');
   if (yt) { FM.playQuery(`https://youtu.be/${yt.dataset.yt}`); return; }
 });
@@ -876,11 +953,11 @@ function onMessage(m) {
     const d = S.dms.find((x) => x.id === msg.channelId);
     if (!d) loadDMs();
     else {
-      d.last = { body: msg.body || (msg.files?.length ? '📎 Attachment' : ''), userId: msg.userId, at: msg.at };
+      d.last = { body: msg.body || (msg.files?.length ? 'Attachment' : ''), userId: msg.userId, at: msg.at };
       if (msg.userId !== S.me.id) { if (here && !document.hidden) markRead(d.id); else d.unread = (d.unread || 0) + 1; }
       renderDMs();
     }
-    if (msg.userId !== S.me.id && (document.hidden || !here)) notify(`${user(msg.userId).name}`, msg.body || '📎 Attachment', msg.channelId);
+    if (msg.userId !== S.me.id && (document.hidden || !here)) notify(`${user(msg.userId).name}`, msg.body || 'Attachment', msg.channelId);
   }
   const list = S.messages.get(msg.channelId);
   if (list) {
@@ -940,7 +1017,7 @@ const COMMANDS = [
   { cmd: '/status', arg: '[text]', desc: 'Post a 24 h status (or set a text status)' },
   { cmd: '/shrug', arg: '[text]', desc: '¯\\_(ツ)_/¯' },
   { cmd: '/dm', arg: '@handle', desc: 'Message someone directly' },
-  { cmd: '/ping', arg: '@handle [note]', desc: 'Ping someone 👋' },
+  { cmd: '/ping', arg: '@handle [note]', desc: 'Ping someone' },
 ];
 let slashIdx = 0;
 function bindComposer() {
@@ -1136,7 +1213,7 @@ function renderInspector() {
     : `<div class="call-ctl"><button class="cbtn green" id="cJoin">${icon('phone', 16)} ${callMembers.length ? 'Join call' : 'Start call'}</button></div>`;
   call += '</div>';
 
-  const music = Meets.cardHTML(c) + FM.channelCardHTML(c);
+  const music = Canvas.cardHTML(c) + Meets.cardHTML(c) + FM.channelCardHTML(c);
 
   let people;
   if (c.dm) {
@@ -1161,6 +1238,7 @@ function renderInspector() {
   $$('.member[data-uid]', el).forEach((a) => a.onclick = () => personMenu(a, Number(a.dataset.uid)));
   FM.wireChannelCard();
   Meets.wireCard(c);
+  Canvas.wireCard(c);
   Call.paintSpeaking();
 }
 
@@ -1753,10 +1831,10 @@ function sheetTeam(start) {
 }
 
 function sheetStatus() {
-  const presets = ['🛠 Building', '🎧 Deep focus', '🐛 Debugging', '📚 Studying', '🍜 Food break', '🌙 Off for the night'];
+  const presets = [['wrench', 'Building'], ['headphones', 'Deep focus'], ['bug', 'Debugging'], ['book', 'Studying'], ['food', 'Food break'], ['moon', 'Off for the night']];
   sheet(`<h3>Set a status</h3><p class="sub">Let your team know what you’re up to.</p>
     <form id="f"><input class="input" id="st" maxlength="60" value="${esc(S.me.status || '')}" placeholder="What are you working on?">
-    <div style="display:flex;flex-wrap:wrap;gap:6px">${presets.map((p) => `<button type="button" class="btn btn-secondary" style="height:30px;font-size:13px;padding:0 12px" data-p="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:6px">${presets.map(([g, p]) => `<button type="button" class="btn btn-secondary" style="height:30px;font-size:13px;padding:0 12px;gap:6px" data-p="${esc(p)}">${icon(g, 14)}${esc(p)}</button>`).join('')}</div>
     <div class="row"><button type="button" class="btn btn-secondary" id="clr">Clear</button><button class="btn btn-primary">Save</button></div></form>`, (el) => {
     $$('[data-p]', el).forEach((b) => b.onclick = () => { $('#st', el).value = b.dataset.p; });
     $('#clr', el).onclick = () => { setStatus(''); closeScrim(); };
@@ -1773,9 +1851,9 @@ async function sheetProfile() {
     <form id="f" class="profile-form">
       <div class="pf-photo">${avatar(p, 'pf-av')}<div class="pf-photo-btns">
         <button type="button" class="btn btn-secondary" id="pfUp">${icon('camera', 15)} Upload photo</button>
-        ${p.avatar ? `<button type="button" class="btn btn-secondary" id="pfRm">Remove</button>` : ''}
+        ${p.avatar && !isCharacter(p.avatar) ? `<button type="button" class="btn btn-secondary" id="pfRm">Remove photo</button>` : ''}
         <input type="file" id="pfFile" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div></div>
-      <div class="pf-row"><span class="pf-lbl">Colour</span><div class="swatches" id="sw">${COLORS.map((c) => `<button type="button" data-c="${c}" style="background:${c}" class="${c === color ? 'on' : ''}"></button>`).join('')}</div></div>
+      <div class="field"><label>Or be a character</label>${characterGrid(p.avatar)}</div>
       <div class="field"><label>Name</label><input class="input" id="name" maxlength="40" value="${esc(p.name)}"></div>
       <div class="field"><label>Bio</label><textarea class="input" id="bio" maxlength="200" rows="3" placeholder="what are you building?">${esc(p.bio)}</textarea></div>
       <div class="pf-2"><div class="field"><label>Location</label><input class="input" id="loc" maxlength="40" value="${esc(p.location)}" placeholder="Delhi, India"></div>
@@ -1792,7 +1870,7 @@ async function sheetProfile() {
     $('#pfUp', el).onclick = () => $('#pfFile', el).click();
     $('#pfRm', el) && ($('#pfRm', el).onclick = async () => {
       const r = await api('/api/me', { method: 'PATCH', body: { removeAvatar: true } }).catch((x) => { toast(x.message); return null; });
-      if (r) { applyMe(r.user); closeScrim(); toast('Photo removed'); }
+      if (r) { applyMe(r.user); closeScrim(); toast('Photo removed. You’re a character again.'); }
     });
     $('#pfFile', el).onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -1807,7 +1885,15 @@ async function sheetProfile() {
       } catch (x) { toast(x.message || 'Upload failed'); }
       btn.disabled = false; btn.innerHTML = `${icon('camera', 15)} Upload photo`;
     };
-    $('#sw', el).onclick = (e) => { const c = e.target.dataset.c; if (!c) return; color = c; $$('#sw button', el).forEach((b) => b.classList.toggle('on', b.dataset.c === c)); $('.pf-av', el).style.setProperty('--c', c); };
+    $$('[data-char]', el).forEach((b) => b.onclick = async () => {
+      try {
+        const r = await api('/api/me', { method: 'PATCH', body: { avatarPreset: b.dataset.char } });
+        applyMe(r.user);
+        $$('[data-char]', el).forEach((x) => x.classList.toggle('on', x === b));
+        $('.pf-av', el).style.background = `url('${r.user.avatar}') center/cover`;
+        $('#pfRm', el)?.remove();
+      } catch (x) { toast(x.message); }
+    });
     $$('[data-b]', el).forEach((b) => b.onclick = () => { banner = b.dataset.b; $$('[data-b]', el).forEach((x) => x.classList.toggle('on', x === b)); });
     $('#f', el).onsubmit = async (e) => {
       e.preventDefault();
@@ -1883,16 +1969,18 @@ function meMenu(anchor) {
     <div class="mi" data-a="status">${icon('status', 16)} Set status</div>
     <div class="mi" data-a="notif">${icon('bell', 16)} Notifications${Push.on ? ' · on' : ''}</div>
     <div class="mi" data-a="install">${icon('download', 16)} Install app</div><hr>
-    <div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>`);
+    <div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>
+    <div class="mi danger" data-a="delacct">${icon('trash', 16)} Delete account</div>`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     m.remove();
     if (a === 'status') sheetStatus();
-    if (a === 'profile') sheetProfile();
+    if (a === 'profile') People.open(S.me.id, { edit: true });
     if (a === 'view') window.open(`/${S.me.handle}`, '_blank');
     if (a === 'notif') Push.sheet();
     if (a === 'install') Push.install();
     if (a === 'out') signOut();
+    if (a === 'delacct') sheetDeleteAccount();
   };
 }
 function teamMenu(anchor) {
@@ -1907,6 +1995,18 @@ function teamMenu(anchor) {
     ({ settings: () => Spaces.teamSettings(), invite: sheetInvite, channel: sheetNewChannel, team: () => sheetTeam() })[a]();
   };
 }
+function sheetDeleteAccount() {
+  sheet(`<h3>${icon('trash', 18)} Delete your account</h3>
+    <p class="sub">Your profile, statuses, saved items and sessions are removed for good. Your messages stay in their channels as “Deleted user”, like Slack. Workspaces where you’re the only member are deleted too.</p>
+    <form id="f"><div class="field"><label>Password</label><input class="input" type="password" id="pw" autocomplete="current-password"></div>
+    <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Cancel</button><button class="btn btn-danger">Delete forever</button></div></form>`, (el) => {
+    $('#f', el).onsubmit = async (e) => {
+      e.preventDefault();
+      try { await api('/api/me', { method: 'DELETE', body: { password: $('#pw', el).value } }); location.href = '/'; }
+      catch (x) { $('#err', el).textContent = x.message; }
+    };
+  });
+}
 async function signOut() {
   if (Call.channelId) Call.leave();
   await api('/api/logout', { method: 'POST' }).catch(() => {});
@@ -1915,7 +2015,10 @@ async function signOut() {
 
 // ====================================================================== boot
 (async function boot() {
-  const me = await fetch('/api/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const mePromise = fetch('/api/me');
+  // every module script (layout, spaces, canvas, people…) must be parsed before the first render
+  if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
+  const me = await mePromise.then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me) { location.href = '/login'; return; }
   if (!me.teams.length) { location.href = '/signup'; return; }
   S.me = me.user; S.teams = me.teams;
@@ -1929,14 +2032,16 @@ async function signOut() {
   Push.init();
   Meets.init();
   CallX.init();
+  Canvas.init();
+  People.init();
   const saved = store.get('team');
   await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);
   const qs = new URLSearchParams(location.search);
-  if (qs.get('edit') === 'profile') sheetProfile();
+  if (qs.get('edit') === 'profile') People.open(S.me.id, { edit: true });
   if (qs.get('tune')) { FM.tune(qs.get('tune')); FM.show(); }
   if (qs.get('open') || qs.get('dm')) openFromUrl(location.href);
-  if (qs.get('gh') === 'linked') toast('GitHub linked ✓');
+  if (qs.get('gh') === 'linked') toast('GitHub linked');
   if (qs.get('gh') === 'taken') toast('That GitHub account is linked to someone else');
   if (qs.toString()) history.replaceState(null, '', '/app');
 })();

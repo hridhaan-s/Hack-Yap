@@ -359,7 +359,7 @@ const FM = {
         return;
       }
       if (el.dataset.pl) { await api(`/api/fm/playlists/${el.dataset.pl}/tracks`, { method: 'POST', body: { track: t } }); toast('Added to playlist'); this.loadLibrary(); return; }
-      if (el.dataset.a === 'share') send({ t: 'msg', channelId: S.channel, body: `🎧 ${t.title} · ${t.artist}\n${t.url}`, nonce: 'fm' + Date.now() });
+      if (el.dataset.a === 'share') send({ t: 'msg', channelId: S.channel, body: `Now playing: ${t.title} · ${t.artist}\n${t.url}`, nonce: 'fm' + Date.now() });
       if (el.dataset.a === 'radio') { const r = await api(`/api/fm/radio/${encodeURIComponent(t.id)}`).catch(() => null); this.play(t, r?.results || []); toast('Radio started'); }
       if (el.dataset.a === 'newpl') this.newPlaylist(t);
     };

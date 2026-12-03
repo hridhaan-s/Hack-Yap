@@ -6,7 +6,16 @@ const Spaces = (() => {
     ['#ff375f', '#ff9f0a'], ['#5e5ce6', '#bf5af2'], ['#0a84ff', '#64d2ff'], ['#30d158', '#a8ff60'],
     ['#ff9f0a', '#ffd60a'], ['#1c1c1e', '#3a3a3c'], ['#bf5af2', '#ff375f'], ['#00c7be', '#0a84ff'],
   ];
-  const GLYPHS = ['⚡', '🛠️', '🚀', '🎧', '🧠', '🐛', '🔥', '💾', '🎮', '🌙', '🧪', '📦', '👾', '🛰️', '🦾', '🍕', '>_', '{}', '#', '∞'];
+  /** Render an SVG glyph (from ICONS) to an Image, cached, for drawing on canvas. */
+  const glyphCache = new Map();
+  function glyphImage(key, onload) {
+    if (glyphCache.has(key)) return glyphCache.get(key);
+    const img = new Image();
+    img.onload = onload;
+    img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">${(ICONS[key] || '').replace(/fill="currentColor"/g, 'fill="#fff"')}</svg>`);
+    glyphCache.set(key, img);
+    return img;
+  }
   const ago = (t) => { const s = Math.max(0, (Date.now() + S.offset - t) / 1000); return s < 60 ? 'just now' : s < 3600 ? `${Math.floor(s / 60)}m ago` : s < 86400 ? `${Math.floor(s / 3600)}h ago` : `${Math.floor(s / 86400)}d ago`; };
 
   // ------------------------------------------------------------------ icons (render helpers used by app.js)
@@ -20,9 +29,29 @@ const Spaces = (() => {
     return t?.icon ? `<img class="team-ico" src="${esc(t.icon)}" alt="">` : esc((String(t?.name || '?').trim()[0] || '?').toUpperCase());
   }
 
+  // ------------------------------------------------------------------ roles + badges
+  const ROLE = { owner: ['Owner', '#ff9f0a'], admin: ['Admin', '#bf5af2'] };
+  const BCOLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#ff375f', '#bf5af2', '#64d2ff', '#ffd60a', '#8e8e93'];
+  const badgeById = (id) => (S.badges || []).find((b) => b.id === id);
+  const chip = (label, color, glyph = '', title = '') => `<span class="ubadge" style="--b:${esc(color)}" title="${esc(title || label)}">${glyph && ICONS[glyph] ? icon(glyph, 11) : ''}${esc(label)}</span>`;
+  /** Badges to show next to a name: workspace role, channel manager (in that channel), custom badges. */
+  function badgesHTML(userId, channelId, { max = 3, compact = false } = {}) {
+    const u = S.members.get(userId); if (!u) return '';
+    const out = [];
+    if (ROLE[u.role]) out.push(chip(ROLE[u.role][0], ROLE[u.role][1], '', `Workspace ${ROLE[u.role][0].toLowerCase()}`));
+    const c = channelId && S.channels.find((x) => x.id === channelId);
+    if (c && (c.managers || []).includes(userId)) out.push(chip('Manager', '#30d158', '', `Manages #${c.name}`));
+    for (const id of u.badges || []) { const b = badgeById(id); if (b) out.push(compact && ICONS[b.icon] ? `<span class="ubadge emo" style="--b:${esc(b.color)}" title="${esc(b.label)}">${icon(b.icon, 11)}</span>` : chip(b.label, b.color, b.icon)); }
+    if (!out.length) return '';
+    const more = out.length > max ? `<span class="ubadge more" title="${out.length - max} more">+${out.length - max}</span>` : '';
+    return `<span class="ubadges">${out.slice(0, max).join('')}${more}</span>`;
+  }
+  const isAdmin = () => ['owner', 'admin'].includes(teamOf(S.team)?.role);
+  const canManage = (c) => !!c && !c.dm && (isAdmin() || (c.managers || []).includes(S.me.id));
+
   // ------------------------------------------------------------------ icon studio: crop an upload or make one from a glyph + gradient
   function iconStudio({ title, name, current, onSave, onRemove }) {
-    const st = { mode: 'make', glyph: GLYPHS[0], grad: 0, img: null, gif: null, zoom: 1, x: 0, y: 0 };
+    const st = { mode: 'make', glyph: GLYPH_KEYS[0], text: '', grad: 0, img: null, gif: null, zoom: 1, x: 0, y: 0 };
     const SIZE = 512;
     sheet(`<h3>${esc(title)}</h3><p class="sub">Upload a picture or make one. It shows in the sidebar, header and search.</p>
       <div class="studio">
@@ -31,8 +60,8 @@ const Spaces = (() => {
           <div class="seg"><button type="button" data-sm="make">Make one</button><button type="button" data-sm="upload">Upload</button></div>
           <div id="stMake">
             <label class="studio-l">Symbol</label>
-            <div class="glyphs">${GLYPHS.map((g) => `<button type="button" data-g="${esc(g)}">${esc(g)}</button>`).join('')}</div>
-            <input class="input" id="stG" maxlength="3" placeholder="Or type any emoji / 2 letters">
+            <div class="glyphs">${GLYPH_KEYS.map((g) => `<button type="button" data-g="${g}" title="${g}">${icon(g, 17)}</button>`).join('')}</div>
+            <input class="input" id="stG" maxlength="2" placeholder="Or type 1–2 letters">
             <label class="studio-l">Colour</label>
             <div class="grads">${GRADS.map((g, i) => `<button type="button" data-gr="${i}" style="background:linear-gradient(135deg,${g[0]},${g[1]})"></button>`).join('')}</div>
           </div>
@@ -56,11 +85,15 @@ const Spaces = (() => {
           cx.fillStyle = gr; cx.fillRect(0, 0, SIZE, SIZE);
           // subtle scanlines for the hacky vibe
           cx.fillStyle = 'rgba(0,0,0,.07)'; for (let y = 0; y < SIZE; y += 6) cx.fillRect(0, y, SIZE, 2);
-          const ascii = /^[\x20-\x7e]+$/.test(st.glyph);
-          cx.font = ascii ? `700 ${st.glyph.length > 1 ? 210 : 280}px ui-monospace, "JetBrains Mono", Menlo, monospace` : '290px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-          cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#fff';
           cx.shadowColor = 'rgba(0,0,0,.35)'; cx.shadowBlur = 24; cx.shadowOffsetY = 8;
-          cx.fillText(st.glyph, SIZE / 2, SIZE / 2 + (ascii ? 10 : 22));
+          if (st.text) {
+            cx.font = `700 ${st.text.length > 1 ? 210 : 280}px ui-monospace, "JetBrains Mono", Menlo, monospace`;
+            cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillStyle = '#fff';
+            cx.fillText(st.text, SIZE / 2, SIZE / 2 + 10);
+          } else {
+            const g = glyphImage(st.glyph, draw);
+            if (g.complete && g.naturalWidth) cx.drawImage(g, SIZE * 0.2, SIZE * 0.2, SIZE * 0.6, SIZE * 0.6);
+          }
           cx.shadowColor = 'transparent';
         } else if (st.img) {
           const b = st.img, side = Math.min(b.width, b.height) / st.zoom;
@@ -72,16 +105,16 @@ const Spaces = (() => {
           cx.fillStyle = '#636366'; cx.font = '600 40px system-ui'; cx.textAlign = 'center'; cx.fillText('Choose an image', SIZE / 2, SIZE / 2);
         }
         $$('[data-sm]', el).forEach((b) => b.classList.toggle('on', b.dataset.sm === st.mode));
-        $$('[data-g]', el).forEach((b) => b.classList.toggle('on', b.dataset.g === st.glyph));
+        $$('[data-g]', el).forEach((b) => b.classList.toggle('on', !st.text && b.dataset.g === st.glyph));
         $$('[data-gr]', el).forEach((b) => b.classList.toggle('on', Number(b.dataset.gr) === st.grad));
         $('#stMake', el).hidden = st.mode !== 'make'; $('#stUp', el).hidden = st.mode !== 'upload';
         $('#stHint', el).style.opacity = st.mode === 'upload' && st.img && !st.gif ? 1 : 0;
       };
       // seed glyph from the name's first letter for a nice default
-      if (name) { const ch = String(name).replace(/[^a-z0-9]/gi, '')[0]; if (ch && !current) st.glyph = ch.toUpperCase(); }
+      if (name && !current) { const ch = String(name).replace(/[^a-z0-9]/gi, '')[0]; if (ch) st.text = ch.toUpperCase(); }
       $$('[data-sm]', el).forEach((b) => b.onclick = () => { st.mode = b.dataset.sm; draw(); if (st.mode === 'upload' && !st.img) $('#stF', el).click(); });
-      $$('[data-g]', el).forEach((b) => b.onclick = () => { st.glyph = b.dataset.g; $('#stG', el).value = ''; draw(); });
-      $('#stG', el).oninput = (e) => { const v = [...e.target.value.trim()].slice(0, 2).join(''); if (v) { st.glyph = v; draw(); } };
+      $$('[data-g]', el).forEach((b) => b.onclick = () => { st.glyph = b.dataset.g; st.text = ''; $('#stG', el).value = ''; draw(); });
+      $('#stG', el).oninput = (e) => { st.text = e.target.value.replace(/[^\x21-\x7e]/g, '').slice(0, 2).toUpperCase(); draw(); };
       $$('[data-gr]', el).forEach((b) => b.onclick = () => { st.grad = Number(b.dataset.gr); draw(); });
       $('#stPick', el).onclick = () => $('#stF', el).click();
       $('#stF', el).onchange = async (e) => {
@@ -202,6 +235,12 @@ const Spaces = (() => {
         try { await api(`/api/channels/${id}/members/${S.me.id}`, { method: 'DELETE' }); closeScrim(); removeChannel(id); toast(`You left #${cc.name}`); } catch (x) { err(x); }
       });
       // members
+      $$('[data-mgr]', el).forEach((b) => b.onclick = async () => {
+        try {
+          const r = await api(`/api/channels/${id}/managers/${b.dataset.mgr}`, { method: b.dataset.on ? 'DELETE' : 'POST', body: {} });
+          upsertChannel(r.channel); const me = await api(`/api/channels/${id}/members`); info.canManage = me.canManage; draw(el);
+        } catch (x) { err(x); }
+      });
       $$('[data-rm]', el).forEach((b) => b.onclick = async () => {
         try { await api(`/api/channels/${id}/members/${b.dataset.rm}`, { method: 'DELETE' }); info.members = info.members.filter((u) => u.id !== Number(b.dataset.rm)); draw(el); } catch (x) { err(x); }
       });
@@ -229,12 +268,16 @@ const Spaces = (() => {
   function aboutHTML(c, manage) {
     return `<div class="field"><label>Topic</label>${manage ? `<input class="input" id="csTopic" maxlength="120" value="${esc(c.topic || '')}" placeholder="What’s it for?">` : `<div class="cs-text">${esc(c.topic || 'No topic yet.')}</div>`}</div>
       <div class="cs-facts">${c.createdBy ? `<div>${icon('user', 14)} Created by <b>${esc(user(c.createdBy).name)}</b></div>` : ''}
-        <div>${icon(c.private ? 'lock' : 'globe', 14)} ${c.private ? 'Only members can see messages, calls and files here.' : 'Anyone in the workspace can read and join.'}</div></div>
+        <div>${icon(c.private ? 'lock' : 'globe', 14)} ${c.private ? 'Only members can see messages, calls and files here.' : 'Anyone in the workspace can read and join.'}</div>
+        ${(c.managers || []).length ? `<div>${icon('star', 14)} Managed by ${(c.managers || []).map((id) => `<b>${esc(user(id).name.split(' ')[0])}</b>`).join(', ')}</div>` : ''}</div>
       ${c.private ? `<button class="btn btn-secondary danger-txt" id="csLeave">${icon('logout', 14)} Leave channel</button>` : ''}`;
   }
   function membersHTML(c, info) {
     const inIds = new Set(info.members.map((u) => u.id));
-    return `<div class="cs-members">${info.members.map((u) => `<div class="cs-m">${avatar(u)}<span><b>${esc(u.name)}</b>${u.id === S.me.id ? ' <small>(you)</small>' : ''}<small>@${esc(u.handle)}</small></span>
+    const mg = new Set(c.managers || []);
+    const sorted = [...info.members].sort((a, b) => mg.has(b.id) - mg.has(a.id));
+    return `<div class="cs-members">${sorted.map((u) => `<div class="cs-m">${avatar(u)}<span><b>${esc(u.name)}${u.id === S.me.id ? ' <small>(you)</small>' : ''} ${badgesHTML(u.id, c.id, { compact: true })}</b><small>@${esc(u.handle)}</small></span>
+        ${info.canManage ? `<button class="btn btn-secondary btn-sm ${mg.has(u.id) ? 'on-mgr' : ''}" data-mgr="${u.id}" data-on="${mg.has(u.id) ? 1 : ''}" title="${mg.has(u.id) ? 'Remove as channel manager' : 'Channel managers can edit, moderate and add people'}">${icon('star', 12)} ${mg.has(u.id) ? 'Manager' : 'Make manager'}</button>` : ''}
         ${c.private && info.canManage && u.id !== S.me.id ? `<button class="btn btn-secondary btn-sm" data-rm="${u.id}">Remove</button>` : ''}</div>`).join('')}</div>
       ${c.private ? `<div class="cs-add"><label class="studio-l">Add people</label>${pickerHTML(inIds)}${[...S.members.keys()].some((k) => !inIds.has(k)) ? `<button class="btn btn-primary" id="csAdd">Add to channel</button>` : ''}</div>`
         : `<p class="studio-note">Public channels include everyone in the workspace.</p>`}`;
@@ -268,7 +311,7 @@ const Spaces = (() => {
   // ------------------------------------------------------------------ workspace settings
   async function teamSettings(tab = 'general') {
     const t = teamOf(S.team); if (!t) return;
-    const owner = t.role === 'owner';
+    const owner = ['owner', 'admin'].includes(t.role), realOwner = t.role === 'owner';
     const draw = (el) => {
       const tt = teamOf(S.team);
       const link = `${location.origin}/join/${tt.invite}`;
@@ -279,7 +322,7 @@ const Spaces = (() => {
           <div><h3>${esc(tt.name)}</h3><p class="sub">${tt.visibility === 'public' ? `${icon('globe', 12)} Public · anyone can find and join` : `${icon('lock', 12)} Invite-only`} · ${S.members.size} members</p></div>
           <button class="icon-btn" data-close style="margin-left:auto">${icon('x', 16)}</button>
         </div>
-        <div class="seg cs-tabs"><button data-tab="general" class="${tab === 'general' ? 'on' : ''}">General</button><button data-tab="people" class="${tab === 'people' ? 'on' : ''}">People</button></div>
+        <div class="seg cs-tabs"><button data-tab="general" class="${tab === 'general' ? 'on' : ''}">General</button><button data-tab="people" class="${tab === 'people' ? 'on' : ''}">People</button><button data-tab="badges" class="${tab === 'badges' ? 'on' : ''}">Badges</button></div>
         <div class="cs-body">${tab === 'general' ? `
           ${owner ? `<div class="field"><label>Name</label><input class="input" id="tsName" maxlength="40" value="${esc(tt.name)}"></div>
           <div class="field"><label>Description</label><textarea class="input" id="tsDesc" maxlength="200" rows="2" placeholder="What’s this workspace about? Shown in Discover.">${esc(tt.description || '')}</textarea></div>
@@ -291,9 +334,15 @@ const Spaces = (() => {
           <label class="studio-l">Invite link</label>
           <div class="copy-row"><input class="input" readonly value="${esc(link)}"><button class="btn btn-primary" id="tsCopy">Copy</button></div>
           ${owner ? `<button class="btn btn-secondary btn-sm" id="tsReset">${icon('link', 13)} Reset link (old one stops working)</button>` : ''}
-          <hr class="cs-hr"><button class="btn btn-secondary danger-txt" id="tsLeave">${icon('logout', 14)} Leave workspace</button>`
-        : `<div class="cs-members">${members.map((u) => `<div class="cs-m">${avatar(u)}<span><b>${esc(u.name)}</b>${u.id === S.me.id ? ' <small>(you)</small>' : ''}<small>@${esc(u.handle)}${u.role === 'owner' ? ' · <span class="owner-tag">Owner</span>' : ''}</small></span>
-            ${owner && u.id !== S.me.id ? `<button class="btn btn-secondary btn-sm" data-role="${u.id}" data-to="${u.role === 'owner' ? 'member' : 'owner'}">${u.role === 'owner' ? 'Remove owner' : 'Make owner'}</button><button class="btn btn-secondary btn-sm danger-txt" data-kick="${u.id}">Remove</button>` : ''}</div>`).join('')}</div>`}
+          <hr class="cs-hr"><button class="btn btn-secondary danger-txt" id="tsLeave">${icon('logout', 14)} Leave workspace</button>
+          ${realOwner ? `<div class="danger-zone"><b>${icon('trash', 14)} Delete workspace</b><small>Deletes every channel, message, file link and call history in ${esc(tt.name)}. This can’t be undone.</small>
+            <div class="bdg-form"><input class="input" id="tsDelName" placeholder="Type ${esc(tt.name)} to confirm" autocomplete="off"><button class="btn btn-danger" id="tsDel" disabled>Delete</button></div></div>` : ''}`
+        : tab === 'people' ? `<div class="cs-members">${members.map((u) => `<div class="cs-m">${avatar(u)}<span><b>${esc(u.name)}${u.id === S.me.id ? ' <small>(you)</small>' : ''}</b><small>@${esc(u.handle)}</small>${badgesHTML(u.id, null, { max: 6 })}</span>
+            ${owner ? `<button class="btn btn-secondary btn-sm" data-give="${u.id}" title="Badges">${icon('star', 12)}</button>` : ''}
+            ${owner && u.id !== S.me.id && (realOwner || u.role !== 'owner') ? `<select class="role-sel" data-role="${u.id}">${['member', 'admin', ...(realOwner ? ['owner'] : [])].map((r) => `<option value="${r}" ${u.role === r ? 'selected' : ''}>${r[0].toUpperCase() + r.slice(1)}</option>`).join('')}</select>` : ''}
+            ${owner && u.id !== S.me.id && (realOwner || u.role === 'member') ? `<button class="btn btn-secondary btn-sm danger-txt" data-kick="${u.id}">Remove</button>` : ''}</div>`).join('')}</div>
+          <p class="studio-note"><b>Owners</b> control everything. <b>Admins</b> manage settings, channels, people and badges. <b>Channel managers</b> run a single channel.</p>`
+        : badgesTabHTML(owner)}
         </div><div class="err" id="err"></div>`;
       $$('[data-close]', el).forEach((b) => b.onclick = closeScrim);
       $$('[data-tab]', el).forEach((b) => b.onclick = () => { tab = b.dataset.tab; draw(el); });
@@ -309,20 +358,86 @@ const Spaces = (() => {
       $$('[data-v]', el).forEach((b) => b.onclick = () => patch({ visibility: b.dataset.v }, b.dataset.v === 'public' ? 'Now listed in Discover' : 'Invite-only now'));
       $('#tsCopy', el) && ($('#tsCopy', el).onclick = (e) => { navigator.clipboard.writeText(link); e.target.textContent = 'Copied'; });
       $('#tsReset', el) && ($('#tsReset', el).onclick = () => patch({ resetInvite: true }, 'New invite link made'));
+      $('#tsDelName', el) && ($('#tsDelName', el).oninput = (e) => { $('#tsDel', el).disabled = e.target.value.trim() !== tt.name; });
+      $('#tsDel', el) && ($('#tsDel', el).onclick = async () => {
+        try { await api(`/api/teams/${S.team}`, { method: 'DELETE', body: { confirm: $('#tsDelName', el).value.trim() } }); closeScrim(); await dropTeam(tt.id); toast(`${tt.name} was deleted`); } catch (x) { err(x); }
+      });
       $('#tsLeave', el) && ($('#tsLeave', el).onclick = async (e) => {
         const b = e.currentTarget;
         if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Click again to leave ${tt.name}`; return; }
         try { await api(`/api/teams/${S.team}/members/${S.me.id}`, { method: 'DELETE' }); closeScrim(); await dropTeam(S.team); toast(`You left ${tt.name}`); } catch (x) { err(x); }
       });
-      $$('[data-role]', el).forEach((b) => b.onclick = async () => {
-        try { await api(`/api/teams/${S.team}/members/${b.dataset.role}`, { method: 'PATCH', body: { role: b.dataset.to } }); const u = S.members.get(Number(b.dataset.role)); if (u) u.role = b.dataset.to; draw(el); } catch (x) { err(x); }
+      $$('select[data-role]', el).forEach((b) => b.onchange = async () => {
+        try { await api(`/api/teams/${S.team}/members/${b.dataset.role}`, { method: 'PATCH', body: { role: b.value } }); const u = S.members.get(Number(b.dataset.role)); if (u) u.role = b.value; draw(el); toast('Role updated'); } catch (x) { err(x); draw(el); }
       });
+      $$('[data-give]', el).forEach((b) => b.onclick = () => giveBadges(b, Number(b.dataset.give), () => draw(el)));
+      wireBadgesTab(el, () => draw(el), err);
       $$('[data-kick]', el).forEach((b) => b.onclick = async () => {
         if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = 'Sure?'; return; }
         try { await api(`/api/teams/${S.team}/members/${b.dataset.kick}`, { method: 'DELETE' }); S.members.delete(Number(b.dataset.kick)); draw(el); } catch (x) { err(x); }
       });
     };
     sheet('', (el) => { el.classList.add('cs-sheet'); draw(el); });
+  }
+  const IDEAS = [['trophy', 'CTF champ'], ['brain', 'Mentor'], ['bolt', 'Core team'], ['palette', 'Designer'], ['bug', 'Bug hunter'], ['rocket', 'Shipper'], ['sprout', 'New here'], ['mega', 'Organiser']];
+  let badgeEdit = null; // { id?, label, icon, color }
+  function badgesTabHTML(admin) {
+    const list = S.badges || [];
+    const count = (id) => [...S.members.values()].filter((u) => (u.badges || []).includes(id)).length;
+    const f = badgeEdit || { label: '', icon: 'bolt', color: BCOLORS[0] };
+    return `<p class="studio-note" style="margin-top:0">Custom badges show next to names everywhere: messages, member lists, calls. Make them mean something.</p>
+      <div class="bdg-list">${list.map((b) => `<div class="bdg-row ${badgeEdit?.id === b.id ? 'editing' : ''}">${chip(b.label, b.color, b.icon)}<small>${count(b.id)} ${count(b.id) === 1 ? 'person' : 'people'}</small>
+        ${admin ? `<button class="icon-btn" data-bedit="${b.id}" title="Edit badge">${icon('edit', 14)}</button><button class="icon-btn" data-bdel="${b.id}" title="Delete badge">${icon('trash', 14)}</button>` : ''}</div>`).join('') || '<div class="empty">No badges yet.</div>'}</div>
+      ${admin ? `<div class="bdg-new"><label class="studio-l">${f.id ? 'Edit badge' : 'New badge'}</label>
+        <div class="bdg-form"><span class="bdg-prev">${chip(f.label || 'Preview', f.color, f.icon)}</span><input class="input" id="bLab" maxlength="24" value="${esc(f.label)}" placeholder="e.g. Core team, Mentor, CTF champ">
+        <button class="btn btn-primary" id="bAdd">${f.id ? 'Save' : 'Add'}</button>${f.id ? `<button class="btn btn-secondary" id="bCancel">Cancel</button>` : ''}</div>
+        <div class="glyphs bdg-icons">${GLYPH_KEYS.map((g) => `<button type="button" data-bi="${g}" class="${f.icon === g ? 'on' : ''}" title="${g}">${icon(g, 15)}</button>`).join('')}</div>
+        <div class="grads bdg-colors">${BCOLORS.map((c) => `<button type="button" data-bc="${c}" class="${f.color === c ? 'on' : ''}" style="background:${c}"></button>`).join('')}</div>
+        ${f.id ? '' : `<div class="bdg-ideas">${IDEAS.map(([g, l]) => `<button type="button" data-idea="${g}|${l}">${icon(g, 13)} ${l}</button>`).join('')}</div>`}</div>` : ''}`;
+  }
+  function wireBadgesTab(el, redraw, err) {
+    if (!$('#bAdd', el)) return;
+    const f = badgeEdit || (badgeEdit = { label: '', icon: 'bolt', color: BCOLORS[0] });
+    const prev = () => { $('.bdg-prev', el).innerHTML = chip(f.label || 'Preview', f.color, f.icon); };
+    $('#bLab', el).oninput = (e) => { f.label = e.target.value; prev(); };
+    $$('[data-bc]', el).forEach((b) => b.onclick = () => { f.color = b.dataset.bc; $$('[data-bc]', el).forEach((x) => x.classList.toggle('on', x === b)); prev(); });
+    $$('[data-bi]', el).forEach((b) => b.onclick = () => { f.icon = b.dataset.bi; $$('[data-bi]', el).forEach((x) => x.classList.toggle('on', x === b)); prev(); });
+    $$('[data-idea]', el).forEach((b) => b.onclick = () => { const [g, l] = b.dataset.idea.split('|'); f.icon = g; f.label = l; redraw(); });
+    $('#bCancel', el) && ($('#bCancel', el).onclick = () => { badgeEdit = null; redraw(); });
+    $$('[data-bedit]', el).forEach((b) => b.onclick = () => { const x = badgeById(Number(b.dataset.bedit)); badgeEdit = { id: x.id, label: x.label, icon: x.icon || 'bolt', color: x.color }; redraw(); });
+    $('#bAdd', el).onclick = async () => {
+      try {
+        const body = { label: f.label, icon: f.icon, color: f.color };
+        const r = f.id ? await api(`/api/teams/${S.team}/badges/${f.id}`, { method: 'PATCH', body }) : await api(`/api/teams/${S.team}/badges`, { method: 'POST', body });
+        toast(f.id ? 'Badge updated' : 'Badge created. Give it out from People.');
+        badgeEdit = null; applyBadges(r); redraw();
+      } catch (x) { err(x); }
+    };
+    $$('[data-bdel]', el).forEach((b) => b.onclick = async () => {
+      if (!b.dataset.sure) { b.dataset.sure = 1; b.classList.add('danger-txt'); b.title = 'Click again to delete'; return; }
+      try { applyBadges(await api(`/api/teams/${S.team}/badges/${b.dataset.bdel}`, { method: 'DELETE' })); if (badgeEdit?.id === Number(b.dataset.bdel)) badgeEdit = null; redraw(); } catch (x) { err(x); }
+    });
+  }
+  function giveBadges(anchor, uid, done) {
+    const u = S.members.get(uid); if (!u) return;
+    const list = S.badges || [];
+    if (!list.length) { toast('Create a badge first in the Badges tab'); return; }
+    const mine = new Set(u.badges || []);
+    const menu = popMenu(anchor, `<div class="who"><b>Badges for ${esc(u.name.split(' ')[0])}</b></div><hr>${list.map((b) =>
+      `<div class="mi bdg-mi ${mine.has(b.id) ? 'on' : ''}" data-b="${b.id}">${chip(b.label, b.color, b.icon)}<span class="bdg-check">${icon('check', 14)}</span></div>`).join('')}`, 'below');
+    menu.onclick = async (e) => {
+      const it = e.target.closest('[data-b]'); if (!it) return;
+      const id = Number(it.dataset.b);
+      mine.has(id) ? mine.delete(id) : mine.add(id);
+      it.classList.toggle('on', mine.has(id));
+      try { applyBadges(await api(`/api/teams/${S.team}/members/${uid}/badges`, { method: 'PUT', body: { badgeIds: [...mine] } })); done(); } catch (x) { toast(x.message); }
+    };
+  }
+  function applyBadges(st, teamId = S.team) {
+    if (teamId !== S.team) return;
+    S.badges = st.badges;
+    for (const u of S.members.values()) u.badges = st.assigned[u.id] || [];
+    renderFeed({ keep: true }); typeof renderMembers === 'function' && renderMembers();
   }
   function applyTeam(team) {
     const t = teamOf(team.id); if (!t) return;
@@ -371,7 +486,9 @@ const Spaces = (() => {
       <b>${t.count} ${t.count === 1 ? 'reply' : 'replies'}</b><span class="tc-last">Last reply ${ago(t.last)}</span><span class="tc-view">View thread ${icon('chevron', 12)}</span></button>`;
   }
   function threadRefHTML(m) {
-    return m.threadRoot && m.alsoChannel ? `<button class="thread-ref" data-thread="${m.threadRoot}">${icon('thread', 12)} replied to a thread</button>` : '';
+    if (!(m.threadRoot && m.alsoChannel)) return '';
+    const p = m.threadParent;
+    return `<div class="thread-ref">replied to a thread: <button data-thread="${m.threadRoot}">${p && !p.deleted ? esc(p.body || 'a message') : 'a deleted message'}</button></div>`;
   }
   function tMsgHTML(m, root) {
     const u = user(m.userId);
@@ -380,7 +497,23 @@ const Spaces = (() => {
       <div class="meta"><b>${esc(u.name)}</b><span class="handle">@${esc(u.handle)}</span><time>${timeOf(m.at)}</time></div>
       ${m.body ? `<div class="body">${md(m.body)}${m.editedAt ? ' <span class="edited">(edited)</span>' : ''}</div>` : ''}${filesHTML(m.files)}
       ${reacts ? `<div class="reactions">${reacts}</div>` : ''}${m.alsoChannel ? `<div class="t-also">${icon('check', 11)} Also sent to the channel</div>` : ''}</div>
-      <div class="msg-tools">${['👍', '🔥', '😂', '✅'].map((e) => `<button data-react="${e}">${e}</button>`).join('')}</div></div>`;
+      <div class="msg-tools">${['👍', '🔥', '😂', '✅'].map((e) => `<button data-react="${e}">${e}</button>`).join('')}
+        ${m.userId === S.me.id && m.body ? `<button data-tact="edit" title="Edit">${icon('edit', 15)}</button>` : ''}
+        ${m.userId === S.me.id || canManage(channel(m.channelId)) ? `<button data-tact="delete" title="Delete">${icon('trash', 15)}</button>` : ''}</div></div>`;
+  }
+  function threadAction(btn) {
+    const row = btn.closest('.t-msg'), id = Number(row.dataset.id);
+    const m = [thread.root, ...thread.replies].find((x) => x && x.id === id); if (!m) return;
+    if (btn.dataset.tact === 'delete') {
+      if (!btn.dataset.sure) { btn.dataset.sure = 1; btn.classList.add('danger-txt'); btn.title = 'Click again to delete'; setTimeout(() => { delete btn.dataset.sure; btn.classList.remove('danger-txt'); }, 3000); return; }
+      send({ t: 'delete', messageId: id }); return;
+    }
+    const body = $('.body', row); if (!body) return;
+    body.innerHTML = `<textarea class="t-edit">${esc(m.body)}</textarea><div class="t-edit-bar"><button class="btn btn-secondary btn-sm" data-te="cancel">Cancel</button><button class="btn btn-primary btn-sm" data-te="save">Save</button></div>`;
+    const ta = $('textarea', body); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+    const save = () => { const v = ta.value.trim(); if (v && v !== m.body) send({ t: 'edit', messageId: id, body: v }); paintThread(); };
+    ta.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); save(); } if (e.key === 'Escape') { e.stopPropagation(); paintThread(); } };
+    body.onclick = (e) => { const b = e.target.closest('[data-te]'); if (!b) return; b.dataset.te === 'save' ? save() : paintThread(); };
   }
   function paintThread({ scroll = false } = {}) {
     const el = $('#threadPanel'); if (!el) return;
@@ -394,6 +527,7 @@ const Spaces = (() => {
         <form class="tp-comp" id="tpForm"><textarea id="tpIn" rows="1" placeholder="Reply…"></textarea>
           <div class="th-bar"><label class="tp-also"><input type="checkbox" id="tpAlso"> Also send to <span id="tpCh"></span></label><button class="send ready" title="Send">${icon('send', 15)}</button></div></form>`;
       $('#tpClose', el).onclick = closeThread;
+      el.addEventListener('click', (e) => { const b = e.target.closest('[data-tact]'); if (b) threadAction(b); });
       const inp = $('#tpIn', el);
       inp.oninput = () => { inp.style.height = 'auto'; inp.style.height = Math.min(160, inp.scrollHeight) + 'px'; };
       inp.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('#tpForm', el).requestSubmit(); } if (e.key === 'Escape') closeThread(); };
@@ -446,9 +580,15 @@ const Spaces = (() => {
       return true;
     }
     if (m.t === 'team') { applyTeam(m.team); return true; }
-    if (m.t === 'team.removed') { if (S.teams.some((t) => t.id === m.teamId)) { const t = teamOf(m.teamId); dropTeam(m.teamId); toast(`You were removed from ${t?.name || 'a workspace'}`); } return true; }
+    if (m.t === 'badges') { applyBadges(m, m.teamId); return true; }
+    if (m.t === 'team.removed') { if (S.teams.some((t) => t.id === m.teamId)) { const t = teamOf(m.teamId); dropTeam(m.teamId); toast(m.deleted ? `${t?.name || 'A workspace'} was deleted` : `You were removed from ${t?.name || 'a workspace'}`); } return true; }
     if (m.t === 'member.removed') { if (m.teamId === S.team) { S.members.delete(m.userId); typeof renderMembers === 'function' && renderMembers(); } return true; }
-    if (m.t === 'role') { const u = m.teamId === S.team && S.members.get(m.userId); if (u) u.role = m.role; if (m.userId === S.me.id) { const t = teamOf(m.teamId); if (t) t.role = m.role; } return true; }
+    if (m.t === 'role') {
+      const u = m.teamId === S.team && S.members.get(m.userId); if (u) u.role = m.role;
+      if (m.userId === S.me.id) { const t = teamOf(m.teamId); if (t) t.role = m.role; if (m.role !== 'member') toast(`You’re now a workspace ${m.role}`); }
+      if (m.teamId === S.team) { renderFeed({ keep: true }); typeof renderMembers === 'function' && renderMembers(); }
+      return true;
+    }
     return false;
   }
   /** Keep the thread panel in sync with edits / deletes / reactions. */
@@ -465,6 +605,6 @@ const Spaces = (() => {
   }
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && thread && !$('#scrim.show')) closeThread(); });
 
-  return { chIcon, teamBadge, iconStudio, newChannel, channelSheet, teamSettings, discoverHTML, wireDiscover, upsertChannel,
+  return { badgesHTML, canManage, isAdmin, chIcon, teamBadge, iconStudio, newChannel, channelSheet, teamSettings, discoverHTML, wireDiscover, upsertChannel,
     openThread, closeThread, onMessage, onEvent, onUpdate, threadSummaryHTML, threadRefHTML, get thread() { return thread; } };
 })();

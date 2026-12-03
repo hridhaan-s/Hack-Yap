@@ -540,3 +540,11 @@ a.member { color: var(--label-2); text-decoration: none !important; }
 .cv-net.ok { color: var(--green); } .cv-net.warn { color: var(--orange); }
 .main.call-mode ~ .push-nudge, body:has(.main.call-mode) .push-nudge { display: none; }
 @media (min-width: 761px) { .push-nudge { left: auto; right: 20px; transform: translate(0, 160%); } .push-nudge.show { transform: none; } }
+
+/* ---- character avatars */
+.char-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+.char-grid button { aspect-ratio: 1; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; transition: transform 0.15s var(--spring); }
+.char-grid button img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.char-grid button:hover { transform: scale(1.07); }
+.char-grid button.on { box-shadow: 0 0 0 2px #0e0e10, 0 0 0 4px #fff; }
+.avatar { background-color: #1c1c1e; }
