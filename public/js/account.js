@@ -82,7 +82,7 @@ const Account = (() => {
     try {
       const a = await api('/api/auth/account');
       const key = 'freq.verifyNag', last = Number(localStorage.getItem(key) || 0);
-      if (!a.emailVerified && a.mail && code !== 'verified' && Date.now() - last > 24 * 3600e3) {
+      if (!a.emailVerified && a.mail && !S.me?.guest && code !== 'verified' && Date.now() - last > 24 * 3600e3) {
         localStorage.setItem(key, String(Date.now()));
         setTimeout(() => toast(`Confirm your email: we sent a link to ${a.email}. Resend it from Sign-in & security.`, 6000), 1500);
       }

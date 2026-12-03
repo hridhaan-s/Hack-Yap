@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Huddle · Hack Yap</title>
+  <meta name="description" content="A temporary room to chat, call and listen to music together. No account needed.">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/css/base.css">
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; min-height: 100dvh; background: #000; color: #f5f5f7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column; }
+    .mono { font-family: "JetBrains Mono", ui-monospace, monospace; }
+    .top { display: flex; align-items: center; gap: 10px; padding: 16px clamp(16px, 4vw, 32px); }
+    .top .logo { display: flex; align-items: center; gap: 9px; color: inherit; text-decoration: none; font-weight: 700; letter-spacing: -0.01em; }
+    .top .logo img { width: 28px; height: 28px; }
+    .top .sp { flex: 1; }
+    .top a.link { color: #a1a1a6; text-decoration: none; font-size: 14px; padding: 8px 10px; }
+    .top a.link:hover { color: #fff; }
+    .top a.cta { background: #fff; color: #000; text-decoration: none; font-weight: 600; font-size: 14px; padding: 9px 16px; border-radius: 999px; }
+    .top a.cta:hover { background: #e8e8ed; }
+
+    main { flex: 1; display: grid; place-items: center; padding: 24px 16px 48px; }
+    .card { width: min(480px, 100%); background: #0d0d0f; border: 1px solid #1f1f23; border-radius: 26px; padding: 28px; box-shadow: 0 30px 80px rgba(0,0,0,0.6); }
+    .kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: #30d158; letter-spacing: 0.04em; text-transform: uppercase; }
+    .kicker i { width: 7px; height: 7px; border-radius: 50%; background: #30d158; box-shadow: 0 0 0 4px rgba(48,209,88,0.18); }
+    h1 { font-size: clamp(26px, 6vw, 34px); line-height: 1.1; letter-spacing: -0.025em; margin: 12px 0 8px; }
+    .sub { color: #a1a1a6; font-size: 15px; line-height: 1.5; margin: 0 0 20px; }
+    .feat { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 22px; padding: 0; list-style: none; }
+    .feat li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: #d1d1d6; background: #16161a; border: 1px solid #232328; border-radius: 999px; padding: 5px 10px; }
+    .feat svg { width: 13px; height: 13px; }
+    .who { display: flex; align-items: center; gap: 10px; margin: 0 0 20px; }
+    .stack { display: flex; }
+    .stack img { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #0d0d0f; margin-left: -8px; background: #1c1c1e; }
+    .stack img:first-child { margin-left: 0; }
+    .who small { color: #a1a1a6; font-size: 13px; }
+    label.l { display: block; font-size: 13px; color: #a1a1a6; margin: 0 0 7px; }
+    .input { width: 100%; box-sizing: border-box; height: 46px; border-radius: 14px; border: 1px solid #2a2a30; background: #000; color: #fff; padding: 0 14px; font: inherit; font-size: 15px; outline: none; }
+    .input:focus { border-color: #0a84ff; box-shadow: 0 0 0 3px rgba(10,132,255,0.25); }
+    .field { margin: 0 0 16px; }
+    .chars { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+    .chars button { aspect-ratio: 1; padding: 0; border: 0; background: none; border-radius: 50%; cursor: pointer; transition: transform .15s; }
+    .chars button img { width: 100%; height: 100%; display: block; border-radius: 50%; }
+    .chars button:hover { transform: scale(1.07); }
+    .chars button.on { box-shadow: 0 0 0 2px #0d0d0f, 0 0 0 4px #fff; }
+    .go { width: 100%; height: 50px; border: 0; border-radius: 16px; background: #30d158; color: #000; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 6px; }
+    .go:hover { filter: brightness(1.06); }
+    .go:disabled { opacity: 0.5; cursor: default; }
+    .err { color: #ff453a; font-size: 13.5px; min-height: 18px; margin: 10px 0 0; }
+    .fine { color: #6e6e73; font-size: 12.5px; line-height: 1.5; margin: 16px 0 0; text-align: center; }
+    .fine a { color: #a1a1a6; }
+    .me { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 16px; background: #16161a; margin: 0 0 6px; }
+    .me img { width: 40px; height: 40px; border-radius: 50%; }
+    .me b { display: block; font-size: 15px; }
+    .me small { color: #a1a1a6; font-size: 12.5px; }
+    /* stepper: one question per screen */
+    .card { transition: height .45s cubic-bezier(.2,.8,.2,1); overflow: hidden; }
+    .step { animation: stepIn .5s cubic-bezier(.2,.8,.2,1) both; }
+    .step.out { animation: stepOut .22s ease both; }
+    @keyframes stepIn { from { opacity: 0; transform: translateY(14px) scale(.985); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+    @keyframes stepOut { to { opacity: 0; transform: translateY(-10px); filter: blur(3px); } }
+    .dots { display: flex; gap: 6px; justify-content: center; margin: 0 0 22px; }
+    .dots i { width: 6px; height: 6px; border-radius: 3px; background: #2c2c30; transition: width .35s cubic-bezier(.2,.8,.2,1), background .35s; }
+    .dots i.on { width: 22px; background: #f5f5f7; }
+    .q { text-align: center; }
+    .q h1 { font-size: clamp(28px, 7vw, 38px); margin: 4px 0 8px; }
+    .q .sub { margin: 0 auto 22px; max-width: 34ch; }
+    .big-input { height: 58px; font-size: 20px; text-align: center; border-radius: 18px; letter-spacing: -0.01em; }
+    .hero-av { width: 132px; height: 132px; margin: 4px auto 18px; border-radius: 50%; display: block; box-shadow: 0 20px 60px rgba(0,0,0,.6), 0 0 0 1px #2a2a30; }
+    .hero-av.pop { animation: pop .45s cubic-bezier(.3,1.6,.5,1); }
+    @keyframes pop { 0% { transform: scale(.86); } 100% { transform: scale(1); } }
+    .back { background: none; border: 0; color: #a1a1a6; font: inherit; font-size: 14px; cursor: pointer; margin-top: 12px; padding: 6px 10px; }
+    .back:hover { color: #fff; }
+    .go.white { background: #f5f5f7; color: #000; }
+    @media (prefers-reduced-motion: reduce) { .step, .step.out, .hero-av.pop { animation: none; } }
+    .gone { text-align: center; }
+    .gone svg { width: 46px; height: 46px; color: #6e6e73; }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/"><img src="/favicon.svg" alt="">Hack Yap</a>
+    <span class="sp"></span>
+    <span id="topR"><a class="link" href="/login">Sign in</a><a class="cta" href="/signup">Sign up</a></span>
+  </header>
+  <main><div class="card" id="card"><p class="sub">Loading…</p></div></main>
+
+<script>
+const CHARS = ['beanie', 'cowboy', 'bucket', 'cap', 'wizard', 'bow', 'headphones', 'crown', 'party', 'propeller', 'astro', 'beret'];
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ico = (d) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const I = {
+  chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.3A8 8 0 1 1 21 12z"/>',
+  phone: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/>',
+  screen: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  canvas: '<path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  ghost: '<path d="M5 21V10a7 7 0 0 1 14 0v11l-2.5-2-2.5 2-2-2-2 2-2.5-2z"/><path d="M9.5 10h.01M14.5 10h.01"/>',
+};
+const code = (location.pathname.match(/^\/h\/([a-z0-9]{4,16})/i) || [])[1]?.toLowerCase();
+const card = document.getElementById('card');
+let pick = CHARS[Math.floor(Math.random() * CHARS.length)];
+
+async function api(path, body) {
+  const r = await fetch(path, body ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j.error || 'Something went wrong.');
+  return j;
+}
+const features = `<ul class="feat">
+  <li>${ico(I.chat)} Chat + threads</li><li>${ico(I.phone)} Voice + video</li><li>${ico(I.screen)} Screen share</li>
+  <li>${ico(I.music)} Music together</li><li>${ico(I.canvas)} Shared canvas</li></ul>`;
+const charsHTML = () => `<div class="chars" id="chars">${CHARS.map((c) => `<button type="button" data-c="${c}" class="${c === pick ? 'on' : ''}" aria-label="${c}"><img src="/avatars/${c}.svg" alt=""></button>`).join('')}</div>`;
+function wireChars() {
+  document.querySelectorAll('#chars button').forEach((b) => b.onclick = () => {
+    pick = b.dataset.c;
+    document.querySelectorAll('#chars button').forEach((x) => x.classList.toggle('on', x === b));
+  });
+}
+
+async function boot() {
+  const meR = await fetch('/api/me').then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const me = meR?.user;
+  if (me && !me.guest) document.getElementById('topR').innerHTML = `<a class="cta" href="/app">Open Hack Yap</a>`;
+  if (!code) return renderStart(me);
+  let h;
+  try { h = await api(`/api/huddles/${code}`); }
+  catch (e) { return renderGone(e.message, me); }
+  if (h.member) { location.href = `/app?team=${h.teamId}&huddle=1`; return; }
+  renderJoin(h, me);
+}
+
+function youHTML(me) {
+  return `<div class="me"><img src="${esc(me.avatar)}" alt=""><div><b>${esc(me.name)}</b><small>${me.guest ? 'Joining as a guest' : `@${esc(me.handle)}`}</small></div></div>`;
+}
+function guestFields(label) {
+  return `<div class="field"><label class="l" for="gn">${label}</label><input class="input" id="gn" maxlength="30" autocomplete="nickname" placeholder="e.g. Ritvik" required></div>
+    <div class="field"><label class="l">Pick a character</label>${charsHTML()}</div>`;
+}
+
+/** Apple-style onboarding: one question per screen. steps: name -> character -> final (room name + go). */
+function flow({ me, h }) {
+  const st = { i: 0, name: '', room: '' };
+  const steps = me ? ['final'] : ['name', 'char', 'final'];
+  const dots = () => steps.length > 1 ? `<div class="dots">${steps.map((_, k) => `<i class="${k === st.i ? 'on' : ''}"></i>`).join('')}</div>` : '';
+  const show = (k) => {
+    const cur = card.querySelector('.step');
+    const paint = () => { st.i = k; card.innerHTML = `<div class="step">${dots()}${view(steps[k])}</div>`; wire(steps[k]); };
+    if (cur) { cur.classList.add('out'); setTimeout(paint, 200); } else paint();
+  };
+  const head = h
+    ? `<span class="kicker mono"><i></i>${h.online ? `${h.online} here now` : 'you’re invited'}</span>`
+    : `<span class="kicker mono"><i></i>no account needed</span>`;
+  const people = () => h && h.people.length ? `<div class="who" style="justify-content:center"><div class="stack">${h.people.slice(0, 7).map((p) => `<img src="${esc(p.avatar)}" alt="" title="${esc(p.name)}">`).join('')}</div>
+    <small>${esc(h.people.slice(0, 2).map((p) => p.name.split(' ')[0]).join(', '))}${h.count > 2 ? ` +${h.count - 2}` : ''} ${h.count === 1 ? 'is' : 'are'} in</small></div>` : '';
+  function view(name) {
+    if (name === 'name') return `<div class="q">${head}
+      <h1>${h ? esc(h.name) : 'Start a huddle'}</h1>
+      <p class="sub">${h ? 'Hop in with just a name. Chat, call and play music together.' : 'A room for your crew. Chat, call, share screens and play music. Gone when you’re done.'}</p>
+      ${people()}
+      <form id="f"><input class="input big-input" id="gn" maxlength="30" autocomplete="nickname" placeholder="Your name" value="${esc(st.name)}" required autofocus>
+      <button class="go white" id="go">Continue</button><p class="err" id="err"></p></form></div>`;
+    if (name === 'char') return `<div class="q">
+      <h1>Pick your look</h1><p class="sub">This is how everyone sees you, ${esc(st.name.split(' ')[0])}.</p>
+      <img class="hero-av" id="hav" src="/avatars/${pick}.svg" alt="">
+      ${charsHTML()}
+      <button class="go white" id="go" style="margin-top:20px">Continue</button>
+      <button class="back" id="back">Back</button></div>`;
+    // final
+    return `<div class="q">${steps.length === 1 ? head : ''}
+      ${h ? `<h1>Ready?</h1><p class="sub">You’re joining <b style="color:#fff">${esc(h.name)}</b>.</p>${people()}`
+          : `<h1>${steps.length === 1 ? 'Start a huddle' : 'Name the room'}</h1><p class="sub">${steps.length === 1 ? 'A temporary room for your crew. Gone a few hours after everyone leaves.' : 'Optional. You can always change it.'}</p>`}
+      ${me ? youHTML(me) : `<img class="hero-av" src="/avatars/${pick}.svg" alt="" style="width:84px;height:84px;margin-bottom:12px">`}
+      <form id="f">
+        ${h ? '' : `<input class="input big-input" id="hn" maxlength="40" placeholder="late night build" value="${esc(st.room)}" style="margin-top:8px">`}
+        ${features.replace('class="feat"', 'class="feat" style="justify-content:center;margin:18px 0 6px"')}
+        <button class="go" id="go">${h ? 'Join huddle' : 'Start huddle'} ${ico(I.arrow)}</button>
+        <p class="err" id="err"></p>
+      </form>
+      ${steps.length > 1 ? '<button class="back" id="back">Back</button>' : ''}
+      <p class="fine">${me && !me.guest ? '' : h ? 'Have an account? <a href="/login">Sign in</a> to join as yourself.' : 'Want to keep your chats? <a href="/signup">Make a free account</a>.'}</p></div>`;
+  }
+  function wire(name) {
+    const back = document.getElementById('back'); if (back) back.onclick = () => show(st.i - 1);
+    if (name === 'name') {
+      const gn = document.getElementById('gn'); gn.focus();
+      document.getElementById('f').onsubmit = (e) => { e.preventDefault(); st.name = gn.value.trim(); if (!st.name) return; show(st.i + 1); };
+    } else if (name === 'char') {
+      document.querySelectorAll('#chars button').forEach((b) => b.onclick = () => {
+        pick = b.dataset.c;
+        document.querySelectorAll('#chars button').forEach((x) => x.classList.toggle('on', x === b));
+        const av = document.getElementById('hav'); av.src = `/avatars/${pick}.svg`; av.classList.remove('pop'); void av.offsetWidth; av.classList.add('pop');
+      });
+      document.getElementById('go').onclick = () => show(st.i + 1);
+    } else {
+      const hn = document.getElementById('hn'); if (hn) hn.oninput = () => { st.room = hn.value; };
+      document.getElementById('f').onsubmit = async (e) => {
+        e.preventDefault();
+        const go = document.getElementById('go'); go.disabled = true;
+        try {
+          const r = h ? await api(`/api/huddles/${code}/join`, { guestName: st.name, avatarPreset: pick })
+                      : await api('/api/huddles', { name: st.room, guestName: st.name, avatarPreset: pick });
+          location.href = `/app?team=${r.teamId}&huddle=1${h ? '' : '&fresh=1'}`;
+        } catch (x) { document.getElementById('err').textContent = x.message; go.disabled = false; }
+      };
+    }
+  }
+  show(0);
+}
+function renderStart(me) { flow({ me }); }
+function renderJoin(h, me) {
+  if (h.full) { card.innerHTML = `<div class="step q"><h1>${esc(h.name)}</h1><p class="err">This huddle is full.</p></div>`; return; }
+  flow({ me, h });
+}
+
+function renderGone(msg, me) {
+  card.innerHTML = `<div class="gone">${ico(I.ghost)}
+    <h1>This huddle has ended</h1>
+    <p class="sub">${esc(msg)} Huddles disappear a few hours after everyone leaves.</p>
+    <button class="go" id="again">Start a new one ${ico(I.arrow)}</button></div>`;
+  document.getElementById('again').onclick = () => { history.replaceState(null, '', '/huddle'); renderStart(me); };
+}
+
+boot();
+</script>
+</body>
+</html>

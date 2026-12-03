@@ -369,13 +369,47 @@ function renderRail() {
     <div class="rail-spacer"></div>
     <button class="me-btn" id="meBtn" title="${esc(S.me.name)}">${avatar(S.me)}<span class="presence ${wsReady ? 'on' : ''}"></span></button>`;
   $$('.team-btn', rail).forEach((b) => b.onclick = () => openTeam(Number(b.dataset.team)));
-  $('#addTeam').onclick = sheetTeam;
+  $('#addTeam').onclick = S.me.guest ? () => { location.href = '/huddle'; } : sheetTeam;
   $('#meBtn').onclick = (e) => meMenu(e.currentTarget);
 }
 
+const isHuddle = () => teamOf(S.team)?.kind === 'huddle';
+const huddleLink = () => `${location.origin}/h/${teamOf(S.team)?.invite || ''}`;
+function huddleCardHTML() {
+  const owner = teamOf(S.team)?.role === 'owner';
+  return `<div class="huddle-card">
+    <div class="hc-top">${icon('clock', 14)}<b>Temporary huddle</b></div>
+    <p>Gone 3 hours after everyone leaves. Anyone with the link can join, no account needed.</p>
+    <div class="hc-row"><button class="btn btn-primary" id="hcCopy">${icon('link', 14)} Copy invite link</button>
+      ${owner ? `<button class="icon-btn" id="hcEnd" title="End huddle for everyone">${icon('trash', 15)}</button>` : ''}</div>
+  </div>`;
+}
+async function copyHuddleLink(btn) {
+  try { await navigator.clipboard.writeText(huddleLink()); } catch {}
+  toast('Invite link copied');
+  if (btn) { const h = btn.innerHTML; btn.innerHTML = `${icon('check', 14)} Copied`; setTimeout(() => { btn.innerHTML = h; }, 1600); }
+}
+function huddleInvite() {
+  if (!isHuddle()) return;
+  sheet(`<h3>${icon('sparkle', 18)} Your huddle is live</h3><p class="sub">Send this link to your crew. They can join with just a name, no account.</p>
+    <div class="hc-link mono">${esc(huddleLink())}</div>
+    <div class="row"><button type="button" class="btn btn-secondary" data-close>Later</button><button type="button" class="btn btn-primary" id="hiCopy">${icon('link', 14)} Copy link</button></div>`, (el) => {
+    $('#hiCopy', el).onclick = (e) => { copyHuddleLink(e.currentTarget); setTimeout(closeScrim, 500); };
+  });
+}
+function endHuddle() {
+  const t = teamOf(S.team); if (!t) return;
+  sheet(`<h3>${icon('trash', 18)} End this huddle?</h3><p class="sub">Everyone gets removed and the chat, files and canvas are deleted for good.</p>
+    <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Keep it</button><button type="button" class="btn btn-danger" id="ehGo">End huddle</button></div>`, (el) => {
+    $('#ehGo', el).onclick = async () => {
+      try { await api(`/api/teams/${t.id}`, { method: 'DELETE', body: { confirm: t.name } }); closeScrim(); }
+      catch (x) { $('#err', el).textContent = x.message; }
+    };
+  });
+}
 function renderChannels() {
   const el = $('#channels'); if (!el) return;
-  el.innerHTML = S.channels.map((c) => {
+  el.innerHTML = (isHuddle() ? huddleCardHTML() : '') + S.channels.map((c) => {
     const unread = S.unread.get(c.id) || 0, ment = S.mentions.get(c.id) || 0;
     const inCall = (S.calls[c.id] || []).length;
     const music = FM.channelLive(c.id);
@@ -384,6 +418,8 @@ function renderChannels() {
     return `<button class="${cls}" data-ch="${c.id}"><span class="hash ${c.icon ? 'has-ico' : ''}">${Spaces.chIcon(c, 18)}</span><span class="name">${esc(c.name)}</span>${live}${ment ? `<span class="badge">${ment}</span>` : ''}</button>`;
   }).join('');
   $$('.ch', el).forEach((b) => b.onclick = () => openChannel(Number(b.dataset.ch)));
+  $('#hcCopy', el) && ($('#hcCopy', el).onclick = (e) => copyHuddleLink(e.currentTarget));
+  $('#hcEnd', el) && ($('#hcEnd', el).onclick = endHuddle);
   updateTitle();
 }
 
@@ -502,6 +538,7 @@ function renderHeader() {
       <button class="btn btn-secondary join-call ${inCall && !mine ? 'live' : ''} ${mine ? 'leave' : ''}" id="callBtn">
         ${icon(mine ? 'hangup' : 'phone', 15)}<span>${mine ? 'Leave' : inCall ? `Join · ${inCall}` : 'Call'}</span></button>
       <button class="icon-btn ${S.inspector ? 'on' : ''}" id="inspBtn" title="Details">${icon('sidebar')}</button>
+      ${S.me.guest ? `<a class="btn btn-primary guest-cta" href="/signup" title="Keep your chats, make workspaces">Sign up</a>` : ''}
     </div>`;
   $('#callBtn').onclick = () => (mine ? Call.leave() : Call.join(c.id));
   $('#pingBtn') && ($('#pingBtn').onclick = () => Social.ping(o[0].id));
@@ -551,6 +588,7 @@ async function openTeam(id, refresh = false) {
   if (!data) return;
   if (S.team !== id) { S.messages.clear(); S.hasMore.clear(); S.unread.clear(); S.mentions.clear(); }
   S.team = id; store.set('team', id);
+  document.body.classList.toggle('in-huddle', teamOf(id)?.kind === 'huddle');
   S.teamUnread.delete(id);
   S.channels = data.channels;
   S.members = new Map(data.members.map((u) => [u.id, u]));
@@ -1964,14 +2002,15 @@ function meMenu(anchor) {
   const theme = document.documentElement.dataset.theme || 'system';
   const m = popMenu(anchor, `
     <div class="who">${avatar(S.me)}<div><b>${esc(S.me.name)}</b><small>@${esc(S.me.handle)}${S.me.status ? ' · ' + esc(S.me.status) : ''}</small></div></div><hr>
+    ${S.me.guest ? `<a class="mi guest-mi" href="/signup">${icon('sparkle', 16)} Sign up to keep your chats</a>` : ''}
     <div class="mi" data-a="profile">${icon('user', 16)} Edit profile</div>
-    <div class="mi" data-a="account">${icon('lock', 16)} Sign-in &amp; security</div>
-    <div class="mi" data-a="view">${icon('link', 16)} View my page · /${esc(S.me.handle)}</div>
+    ${S.me.guest ? '' : `<div class="mi" data-a="account">${icon('lock', 16)} Sign-in &amp; security</div>
+    <div class="mi" data-a="view">${icon('link', 16)} View my page · /${esc(S.me.handle)}</div>`}
     <div class="mi" data-a="status">${icon('status', 16)} Set status</div>
     <div class="mi" data-a="notif">${icon('bell', 16)} Notifications${Push.on ? ' · on' : ''}</div>
     <div class="mi" data-a="install">${icon('download', 16)} Install app</div><hr>
-    <div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>
-    <div class="mi danger" data-a="delacct">${icon('trash', 16)} Delete account</div>`);
+    ${S.me.guest ? `<div class="mi danger" data-a="delacct">${icon('logout', 16)} Leave and forget me</div>` : `<div class="mi danger" data-a="out">${icon('logout', 16)} Sign out</div>
+    <div class="mi danger" data-a="delacct">${icon('trash', 16)} Delete account</div>`}`);
   m.onclick = (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
     m.remove();
@@ -1986,6 +2025,18 @@ function meMenu(anchor) {
   };
 }
 function teamMenu(anchor) {
+  if (isHuddle()) {
+    const owner = teamOf(S.team)?.role === 'owner';
+    const hm = popMenu(anchor, `<div class="mi" data-a="invite">${icon('link', 16)} Copy invite link</div>
+      ${owner ? `<div class="mi" data-a="settings">${icon('gear', 16)} Rename or change icon</div><div class="mi danger" data-a="end">${icon('trash', 16)} End huddle</div>` : ''}
+      ${S.me.guest ? `<hr><a class="mi" href="/signup">${icon('sparkle', 16)} Sign up to keep your chats</a>` : `<hr><div class="mi" data-a="team">${icon('compass', 16)} Your workspaces</div>`}`, 'below');
+    hm.onclick = (e) => {
+      const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+      hm.remove();
+      ({ invite: () => copyHuddleLink(), settings: () => Spaces.teamSettings(), end: endHuddle, team: () => sheetTeam() })[a]();
+    };
+    return;
+  }
   const m = popMenu(anchor, `
     <div class="mi" data-a="settings">${icon('gear', 16)} Workspace settings</div>
     <div class="mi" data-a="invite">${icon('link', 16)} Invite people</div>
@@ -1998,6 +2049,12 @@ function teamMenu(anchor) {
   };
 }
 async function sheetDeleteAccount() {
+  if (S.me.guest) {
+    return sheet(`<h3>Leave as guest?</h3><p class="sub">You’ll be removed from your huddles and this guest name is gone for good.</p>
+      <div class="err" id="err"></div><div class="row"><button type="button" class="btn btn-secondary" data-close>Stay</button><button type="button" class="btn btn-danger" id="glGo">Leave</button></div>`, (el) => {
+      $('#glGo', el).onclick = async () => { try { await api('/api/me', { method: 'DELETE', body: {} }); location.href = '/'; } catch (x) { $('#err', el).textContent = x.message; } };
+    });
+  }
   const acct = await api('/api/auth/account').catch(() => ({ hasPassword: true }));
   const noPw = acct.hasPassword === false;
   sheet(`<h3>${icon('trash', 18)} Delete your account</h3>
@@ -2025,8 +2082,9 @@ async function signOut() {
   if (document.readyState === 'loading') await new Promise((r) => document.addEventListener('DOMContentLoaded', r, { once: true }));
   const me = await mePromise.then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (!me) { location.href = '/login'; return; }
-  if (!me.teams.length) { location.href = '/signup'; return; }
+  if (!me.teams.length) { location.href = me.user.guest ? '/huddle' : '/signup'; return; }
   S.me = me.user; S.teams = me.teams;
+  document.body.classList.toggle('guest', !!S.me.guest);
   if (window.matchMedia('(max-width: 1100px)').matches) S.inspector = false; // phones/tablets: details start closed
   renderShell();
   FM.init();
@@ -2039,8 +2097,9 @@ async function signOut() {
   CallX.init();
   Canvas.init();
   People.init();
-  const saved = store.get('team');
-  await openTeam(S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
+  const saved = store.get('team'), want = Number(new URLSearchParams(location.search).get('team'));
+  await openTeam(S.teams.some((t) => t.id === want) ? want : S.teams.some((t) => t.id === saved) ? saved : S.teams[0].id);
+  if (new URLSearchParams(location.search).get('fresh')) huddleInvite();
   const b = $('#boot'); b.style.opacity = '0'; setTimeout(() => b.remove(), 400);
   const qs = new URLSearchParams(location.search);
   if (qs.get('edit') === 'profile') People.open(S.me.id, { edit: true });

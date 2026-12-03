@@ -563,3 +563,16 @@ a.member { color: var(--label-2); text-decoration: none !important; }
 .acct-notify { display: grid; gap: 6px; padding: 12px 4px 4px; border-top: 1px solid var(--separator); }
 .acct-notify b { font-size: 14px; font-weight: 600; }
 .acct-notify small { color: var(--orange); font-size: 12.5px; }
+
+/* ---- huddles + guests */
+.huddle-card { margin: 4px 8px 10px; padding: 12px; border-radius: 16px; background: linear-gradient(180deg, rgba(48,209,88,0.10), rgba(48,209,88,0.03)); border: 0.5px solid rgba(48,209,88,0.35); }
+.huddle-card .hc-top { display: flex; align-items: center; gap: 6px; color: var(--green); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; font-family: var(--mono, ui-monospace, monospace); }
+.huddle-card .hc-top b { font-weight: 600; }
+.huddle-card p { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.45; color: var(--label-2); }
+.huddle-card .hc-row { display: flex; gap: 6px; align-items: center; }
+.huddle-card .hc-row .btn { flex: 1; height: 32px; font-size: 13px; gap: 6px; }
+.hc-link { padding: 12px 14px; border-radius: 12px; background: #000; border: 0.5px solid var(--separator); font-size: 13.5px; word-break: break-all; margin: 4px 0 14px; color: var(--label); }
+body.in-huddle #newChannel, body.in-huddle #canvasSlot { display: none; }
+.guest-cta { height: 32px; padding: 0 14px; font-size: 13.5px; font-weight: 600; border-radius: 999px; margin-left: 4px; text-decoration: none; display: inline-flex; align-items: center; }
+a.mi { color: inherit; text-decoration: none; }
+.guest-mi { color: var(--green) !important; }

@@ -369,6 +369,29 @@ const find = (ws, t, f = () => true) => ws.inbox.find((m) => m.t === t && f(m));
   ok((await call('/api/me', { password: 'hunter2hunter2' }, z.cookie, 'DELETE')).status === 200, 'delete account');
   ok((await call('/api/me', null, z.cookie)).status === 401, 'session is gone after deleting');
 
+  // ---- huddles: temporary rooms, guests without accounts
+  const hg = await call('/api/huddles', { name: 'late night', guestName: 'Gus', avatarPreset: 'wizard' });
+  ok(hg.status === 200 && hg.cookie.startsWith('freq_session=') && hg.json.code, 'guest starts a huddle with no account');
+  const gme = (await call('/api/me', null, hg.cookie)).json;
+  ok(gme.user.guest && gme.user.avatar === '/avatars/wizard.svg' && gme.teams.some((t) => t.kind === 'huddle'), 'guest is in the huddle with their character');
+  const hinfo = await call(`/api/huddles/${hg.json.code}`);
+  ok(hinfo.status === 200 && hinfo.json.name === 'late night' && hinfo.json.count === 1, 'anyone can see a huddle invite');
+  const hj = await call(`/api/huddles/${hg.json.code}/join`, { guestName: 'Hana', avatarPreset: 'cap' });
+  ok(hj.status === 200 && hj.json.teamId === hg.json.teamId, 'second guest joins by link');
+  ok((await call(`/api/huddles/${hg.json.code}/join`, {}, b.cookie)).status === 200, 'signed-in user joins as themselves');
+  const hboot = (await call(`/api/teams/${hg.json.teamId}`, null, hj.cookie)).json;
+  ok(hboot.channels.length === 1 && hboot.members.length === 3 && hboot.members.some((u) => u.guest), 'huddle has one room and shows guests');
+  ok((await call(`/api/teams/${hg.json.teamId}/channels`, { name: 'more' }, hg.cookie)).status === 400, 'huddles cannot add channels');
+  ok((await call('/api/teams', { name: 'Guest ws' }, hg.cookie)).status === 403, 'guests cannot create workspaces');
+  ok((await call('/api/teams/join', { code: (await call('/api/me', null, b.cookie)).json.teams[0].invite }, hg.cookie)).status === 403, 'guests cannot join workspaces');
+  ok(!(await call('/api/teams/discover?q=late', null, b.cookie)).json.teams.some((t) => t.id === hg.json.teamId), 'huddles never show in Discover');
+  ok((await call('/api/huddles/zzzzzzz')).status === 404, 'unknown huddle is a 404');
+  ok((await call('/api/huddles', { name: 'x' })).status === 400, 'guest needs a name');
+  ok((await call(`/api/teams/${hg.json.teamId}`, { confirm: 'late night' }, hg.cookie, 'DELETE')).status === 200, 'host ends the huddle');
+  ok((await call(`/api/huddles/${hg.json.code}`)).status === 404, 'ended huddle is gone');
+  ok((await call('/api/me', {}, hj.cookie, 'DELETE')).status === 200, 'guest leaves without a password');
+  ok((await call('/h/abcdefg')).status === 200 && (await call('/huddle')).status === 200, 'huddle pages served');
+
   [wa, wb, wc, wd].forEach((w) => w.close());
   console.log('done');
 })().catch((e) => { console.error(e); process.exit(1); });
