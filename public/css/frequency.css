@@ -403,3 +403,6 @@
   .fm-prev-card .btn-secondary { padding: 0 12px; }
   .fm-np-grid { padding-left: 16px; padding-right: 16px; }
 }
+.fm-premium { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; border: 1px solid rgba(242,196,107,.45); color: #f2c46b; font-size: 13px; font-weight: 650; text-decoration: none; white-space: nowrap; transition: background .15s; }
+.fm-premium:hover { background: rgba(242,196,107,.1); }
+.fm-premium svg { width: 14px; height: 14px; }

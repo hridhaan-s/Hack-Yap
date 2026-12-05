@@ -635,6 +635,7 @@ const FM = {
         <button class="icon-btn menu-toggle" onclick="document.getElementById('app').classList.toggle('nav-open')">${icon('menu')}</button>
         <h1>Frequency</h1>
         <span class="fm-status ${this.live(this.st) ? 'live' : ''}">${this.live(this.st) ? '<span class="eq mini"><i></i><i></i><i></i></span>' : icon('radio', 13)} ${esc(tuned)}</span>
+        <a class="fm-premium" href="/music" title="Open the full-screen music player">${icon('headphones', 14)}Hack Premium</a>
       </div>
       <form class="fm-search" id="fmSearch">${icon('search', 17)}
         <input id="fmQ" placeholder="Songs, artists, or paste a link or playlist" value="${esc(this.query)}" autocomplete="off" enterkeyhint="search">

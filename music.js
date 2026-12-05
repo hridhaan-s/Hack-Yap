@@ -403,6 +403,28 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       FROM playlists p LEFT JOIN playlist_tracks pt ON pt.playlist_id = p.id WHERE p.user_id = ? GROUP BY p.id ORDER BY p.created_at DESC`).all(userId);
     return { likes, history, playlists };
   }
+  /** Hack Premium home: everything comes from this person's own likes and listening history. */
+  function home(userId) {
+    const T = 't.id, t.src, t.url, t.title, t.artist, t.duration, t.art';
+    const DAY = 86400000, t0 = now();
+    const top = (since, limit) => q(`SELECT ${T}, COUNT(*) AS plays FROM history h JOIN tracks t ON t.id = h.track_id
+      WHERE h.user_id = ? AND h.at > ? GROUP BY t.id ORDER BY plays DESC, MAX(h.at) DESC LIMIT ?`).all(userId, since, limit);
+    const favorites = q(`SELECT ${T} FROM likes l JOIN tracks t ON t.id = l.track_id WHERE l.user_id = ? ORDER BY l.at DESC LIMIT 60`).all(userId);
+    const recent = q(`SELECT ${T}, MAX(h.at) AS last FROM history h JOIN tracks t ON t.id = h.track_id
+      WHERE h.user_id = ? GROUP BY t.id ORDER BY last DESC LIMIT 24`).all(userId);
+    // played a lot before, not in the last two weeks
+    const jumpBack = q(`SELECT ${T}, COUNT(*) AS plays, MAX(h.at) AS last FROM history h JOIN tracks t ON t.id = h.track_id
+      WHERE h.user_id = ? GROUP BY t.id HAVING last < ? ORDER BY plays DESC LIMIT 16`).all(userId, t0 - 14 * DAY);
+    const artists = q(`SELECT t.artist AS name, COUNT(*) AS plays,
+        (SELECT t2.art FROM tracks t2 JOIN history h2 ON h2.track_id = t2.id WHERE h2.user_id = ? AND t2.artist = t.artist AND t2.art != '' ORDER BY h2.at DESC LIMIT 1) AS art,
+        (SELECT t3.id FROM tracks t3 JOIN history h3 ON h3.track_id = t3.id WHERE h3.user_id = ? AND t3.artist = t.artist GROUP BY t3.id ORDER BY COUNT(*) DESC LIMIT 1) AS seed
+      FROM history h JOIN tracks t ON t.id = h.track_id WHERE h.user_id = ? AND t.artist != '' AND h.at > ?
+      GROUP BY t.artist ORDER BY plays DESC LIMIT 12`).all(userId, userId, userId, t0 - 90 * DAY);
+    const stats = q('SELECT COUNT(*) AS plays, COUNT(DISTINCT track_id) AS tracks FROM history WHERE user_id = ? AND at > ?').get(userId, t0 - 30 * DAY);
+    const { playlists } = library(userId);
+    return { favorites, top: top(t0 - 30 * DAY, 30), onRepeat: top(t0 - 7 * DAY, 20), recent, jumpBack, artists, playlists, stats,
+      likedIds: favorites.map((x) => x.id) };
+  }
   function recordHistory(userIds, trackId) {
     const ins = q('INSERT INTO history (user_id, track_id, at) VALUES (?, ?, ?)');
     for (const u of userIds) {
@@ -607,6 +629,7 @@ module.exports = function createMusic({ db, dataDir, now, q, teamsFor, channelTe
       }
       if (p === '/api/fm/previews') return json(res, 200, { items: await previews(me.id) }), true;
       if (p === '/api/fm/library') return json(res, 200, library(me.id)), true;
+      if (p === '/api/fm/home') return json(res, 200, home(me.id)), true;
       if (p === '/api/fm/like' && req.method === 'POST') {
         const t = saveTrack((await readJson(req)).track);
         if (!t) return json(res, 400, { error: 'Bad track.' }), true;

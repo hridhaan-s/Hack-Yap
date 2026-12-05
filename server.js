@@ -433,7 +433,7 @@ function serveFile(res, file) {
   });
 }
 
-const PAGES = { '/': 'index.html', '/signup': 'signup.html', '/login': 'signup.html', '/forgot': 'signup.html', '/reset': 'signup.html', '/app': 'app.html', '/huddle': 'huddle.html', '/privacy': 'privacy.html' };
+const PAGES = { '/': 'index.html', '/signup': 'signup.html', '/login': 'signup.html', '/forgot': 'signup.html', '/reset': 'signup.html', '/app': 'app.html', '/huddle': 'huddle.html', '/privacy': 'privacy.html', '/music': 'music.html' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
